@@ -5,6 +5,18 @@ All notable changes to OpenLoom are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-24
+
+Brand polish, company About card, and documentation update.
+
+### Added
+- **Official 45° Flat Woven Brand Logo**: Pure-vector SVG logo (`assets/brand/openloom-logo.svg`), seamless `512×512` PNG, updated multi-size Windows `icon.ico` (`16–256px`), `32×32` & `128×128` app icons, and matching in-app `<OpenLoomLogo />` titlebar mark.
+- **About OpenLoom Card (Settings)**: Added a dedicated 3-locale card displaying version `v0.1.1`, `Apache-2.0`, **Tradex CO., LTD. (躍創科技股份有限公司)** publisher attribution, website, GitHub, email, and phone.
+- **Compact Hero Banner, Screenshots & Guides**: Added `1280×360` Retina README banner, `1280×640` GitHub Social Preview banner, 8 auto Light/Dark Retina screenshots, Traditional/Simplified Chinese & English READMEs with FAQ/SEO optimization, and 3 practical user guides (`guides/`).
+
+### Fixed
+- **API Gateway Card Alignment**: Top-aligned `CopyConfigCard` content so shorter config cards (e.g. `CC Switch`) no longer leave empty vertical gaps.
+
 ## [0.1.0] - 2026-12-24
 
 Initial public open-source release by **Tradex CO., LTD. (躍創科技股份有限公司)**.

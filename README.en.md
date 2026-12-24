@@ -108,8 +108,8 @@ Never. OpenLoom is **100% local-first with zero telemetry**. All conversations, 
 
 Download the latest installer from **[GitHub Releases](https://github.com/tradex-tech/openloom/releases)**:
 
-- `OpenLoom_0.1.0_x64-setup.exe` (NSIS installer, recommended)
-- `OpenLoom_0.1.0_x64_en-US.msi` (MSI enterprise installer)
+- `OpenLoom_0.1.1_x64-setup.exe` (NSIS installer, recommended)
+- `OpenLoom_0.1.1_x64_en-US.msi` (MSI enterprise installer)
 
 ### First Run (3 Steps)
 

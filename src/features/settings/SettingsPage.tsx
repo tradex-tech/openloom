@@ -212,7 +212,7 @@ export function SettingsPage() {
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   {t("settings.aboutTitle")}
                 </h3>
-                <Badge className="font-mono">v0.1.0</Badge>
+                <Badge className="font-mono">v0.1.1</Badge>
                 <Badge>Apache-2.0</Badge>
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">

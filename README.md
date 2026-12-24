@@ -108,8 +108,8 @@ OpenLoom 由 **[躍創科技股份有限公司（Tradex CO., LTD.）](https://ww
 
 前往 **[GitHub Releases](https://github.com/tradex-tech/openloom/releases)** 下載最新版本：
 
-- `OpenLoom_0.1.0_x64-setup.exe`（NSIS 安裝檔，推薦一般使用者）
-- `OpenLoom_0.1.0_x64_en-US.msi`（MSI 安裝檔，適合企業環境部署）
+- `OpenLoom_0.1.1_x64-setup.exe`（NSIS 安裝檔，推薦一般使用者）
+- `OpenLoom_0.1.1_x64_en-US.msi`（MSI 安裝檔，適合企業環境部署）
 
 ### 三步驟快速上手
 
