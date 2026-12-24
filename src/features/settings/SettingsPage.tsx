@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, KeyRound, Save, ShieldCheck } from "lucide-react";
+import { ExternalLink, FolderOpen, KeyRound, Save, ShieldCheck } from "lucide-react";
 import { Badge } from "@/core/components/Badge";
 import { Button } from "@/core/components/Button";
 import { Card } from "@/core/components/Card";
+import { OpenLoomLogo } from "@/core/components/OpenLoomLogo";
 import { tauriClient } from "@/core/ipc/tauriClient";
 import type { MirrorId } from "@/core/types/ipc";
 import { useAppStore, type LanguageSetting, type ThemeMode } from "./useAppStore";
@@ -200,6 +201,82 @@ export function SettingsPage() {
           <h3 className="text-sm font-semibold">{t("settings.privacyTitle")}</h3>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t("settings.privacyDesc")}</p>
         </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <OpenLoomLogo className="h-10 w-10 shrink-0" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  {t("settings.aboutTitle")}
+                </h3>
+                <Badge className="font-mono">v0.1.0</Badge>
+                <Badge>Apache-2.0</Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                {t("settings.aboutPublisher")}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <dl className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)]/45 text-xs">
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <dt className="text-[var(--text-muted)]">{t("settings.aboutWebsite")}</dt>
+            <dd>
+              <a
+                href="https://www.tradex-tech.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+              >
+                https://www.tradex-tech.com/
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <dt className="text-[var(--text-muted)]">{t("settings.aboutGithub")}</dt>
+            <dd>
+              <a
+                href="https://github.com/tradex-tech/openloom"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+              >
+                github.com/tradex-tech/openloom
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <dt className="text-[var(--text-muted)]">{t("settings.aboutEmail")}</dt>
+            <dd>
+              <a
+                href="mailto:service@tradex-tech.com"
+                className="font-mono font-medium text-[var(--text-primary)] hover:text-[var(--accent)] hover:underline"
+              >
+                service@tradex-tech.com
+              </a>
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <dt className="text-[var(--text-muted)]">{t("settings.aboutPhone")}</dt>
+            <dd className="font-mono tabular-nums font-medium text-[var(--text-primary)]">
+              +886-2-7742-0441 (02-7742-0441)
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <dt className="text-[var(--text-muted)]">{t("settings.aboutLicense")}</dt>
+            <dd className="font-medium text-[var(--text-primary)]">Apache License 2.0</dd>
+          </div>
+        </dl>
+
+        <p className="text-[11px] text-[var(--text-muted)]">
+          Copyright © 2026 Tradex CO., LTD. All rights reserved.
+        </p>
       </Card>
     </div>
   );

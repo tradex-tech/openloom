@@ -355,7 +355,14 @@
     "logsDesc": "滚动日志仅保存在本机，绝不包含对话正文或 API Key。",
     "openLogs": "打开日志文件夹",
     "privacyTitle": "隐私承诺",
-    "privacyDesc": "OpenLoom 100% 本地优先，零遥测、零硬件指纹上报，所有适配打分均在本机完成。"
+    "privacyDesc": "OpenLoom 100% 本地优先，零遥测、零硬件指纹上报，所有适配打分均在本机完成。",
+    "aboutTitle": "关于 OpenLoom",
+    "aboutPublisher": "由 跃创科技股份有限公司（Tradex CO., LTD.）开发与维护",
+    "aboutWebsite": "官方网站",
+    "aboutGithub": "开源仓库",
+    "aboutEmail": "联系邮箱",
+    "aboutPhone": "联系电话",
+    "aboutLicense": "开源许可"
   },
   "errors": {
     "ERR_GGUF_INVALID": "选择的文件不是有效的 GGUF 格式。",

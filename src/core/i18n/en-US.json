@@ -355,7 +355,14 @@
     "logsDesc": "Rolling logs are stored locally with zero conversation content or API keys.",
     "openLogs": "Open Logs Folder",
     "privacyTitle": "Privacy Guarantee",
-    "privacyDesc": "OpenLoom is 100% local-first with zero telemetry, zero hardware fingerprinting, and zero outbound hardware spec reporting."
+    "privacyDesc": "OpenLoom is 100% local-first with zero telemetry, zero hardware fingerprinting, and zero outbound hardware spec reporting.",
+    "aboutTitle": "About OpenLoom",
+    "aboutPublisher": "Developed by Tradex CO., LTD.",
+    "aboutWebsite": "Website",
+    "aboutGithub": "GitHub",
+    "aboutEmail": "Email",
+    "aboutPhone": "Phone",
+    "aboutLicense": "License"
   },
   "errors": {
     "ERR_GGUF_INVALID": "The selected file is not a valid GGUF file.",

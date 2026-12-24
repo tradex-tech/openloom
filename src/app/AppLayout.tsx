@@ -14,6 +14,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { OpenLoomLogo } from "@/core/components/OpenLoomLogo";
 import { OomFallbackToast } from "@/features/runtime/OomFallbackToast";
 import { useRuntimeStore } from "@/features/runtime/useRuntimeStore";
 import { useAppStore, type ThemeMode } from "@/features/settings/useAppStore";
@@ -29,55 +30,6 @@ interface AppLayoutProps {
 }
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
-function OpenLoomMark() {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      className="h-6 w-6 shrink-0 rounded-md"
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="8" fill="var(--cta)" />
-      <line
-        x1="11"
-        y1="8.5"
-        x2="11"
-        y2="23.5"
-        stroke="var(--accent-sky)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <line
-        x1="21"
-        y1="8.5"
-        x2="21"
-        y2="23.5"
-        stroke="var(--accent-sky)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <line
-        x1="7.5"
-        y1="12"
-        x2="24.5"
-        y2="12"
-        stroke="var(--on-cta)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <line
-        x1="7.5"
-        y1="20"
-        x2="24.5"
-        y2="20"
-        stroke="var(--on-cta)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <polygon points="16,12.8 19.2,16 16,19.2 12.8,16" fill="var(--accent-sky)" />
-    </svg>
-  );
-}
 
 export function AppLayout({
   activeNav,
@@ -204,7 +156,7 @@ export function AppLayout({
             onClick={() => onSelectNav("chat")}
             className="flex items-center gap-2 text-left cursor-pointer"
           >
-            <OpenLoomMark />
+            <OpenLoomLogo className="h-6 w-6 shrink-0" />
             <span className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
               {t("app.name")}
             </span>
