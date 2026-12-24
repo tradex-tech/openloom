@@ -1,6 +1,6 @@
 # OpenLoom
 
-[English](README.md) | [繁體中文](README.zh-TW.md) | **简体中文**
+[繁體中文](README.md) | **简体中文** | [English](README.en.md)
 
 > **专为普通笔记本与个人电脑打造的本地优先、零遥测桌面 AI 运行底座与工作室 —— 自动硬件分层规划、MoE 混合卸载、热插拔 `llama.cpp` 引擎，并内置统一的 OpenAI + Anthropic 本地 API 网关。**
 

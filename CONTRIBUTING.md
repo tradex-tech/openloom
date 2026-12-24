@@ -5,7 +5,7 @@ Thank you for your interest in contributing to **OpenLoom**, maintained by **Tra
 ## Ways to Contribute
 
 - **Bug reports & feature requests**: Open an issue describing your OS, CPU/GPU specs, OpenLoom version, and steps to reproduce.
-- **Documentation & translations**: Improvements to `README.md`, `README.zh-TW.md`, or `src/core/i18n/{en-US,zh-TW,zh-CN}.json` (keep all three locales in 100% key parity).
+- **Documentation & translations**: Improvements to `README.md`, `README.zh-CN.md`, `README.en.md`, or `src/core/i18n/{en-US,zh-TW,zh-CN}.json` (keep all three locales in 100% key parity).
 - **Code pull requests**: Focus each PR on a single clear change and ensure all checks below pass before submitting.
 
 ## Local Development & Verification
