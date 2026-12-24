@@ -1,12 +1,21 @@
-# OpenLoom
+<p align="center">
+  <img alt="OpenLoom × Tradex CO., LTD. — Local-First, Zero-Telemetry Desktop AI Studio for Everyday Laptops" src="assets/brand/social-preview-1280x640.png" width="100%">
+</p>
 
-[繁體中文](README.md) | [简体中文](README.zh-CN.md) | **English**
+<h1 align="center">OpenLoom</h1>
+
+<p align="center">
+  <b>OpenLoom × Tradex CO., LTD. (躍創科技股份有限公司)</b><br>
+  <a href="README.md">繁體中文</a> | <a href="README.zh-CN.md">简体中文</a> | <strong>English</strong>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg"></a>
+  <a href="#quick-install"><img alt="Platform: Windows x64" src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg"></a>
+  <a href="#architecture"><img alt="Stack: Tauri v2 + Rust + React" src="https://img.shields.io/badge/Stack-Tauri%20v2%20%7C%20Rust%20%7C%20React-orange.svg"></a>
+</p>
 
 > **A local-first, zero-telemetry desktop AI runtime & studio built for everyday laptops — automatic hardware tiering, MoE hybrid offloading, hot-pluggable `llama.cpp` engines, and a unified OpenAI + Anthropic local API gateway.**
-
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](#quick-install)
-[![Stack: Tauri v2 + Rust + React](https://img.shields.io/badge/Stack-Tauri%20v2%20%7C%20Rust%20%7C%20React-orange.svg)](#architecture)
 
 <p align="center">
   <picture>

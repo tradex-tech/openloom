@@ -1,12 +1,21 @@
-# OpenLoom
+<p align="center">
+  <img alt="OpenLoom × Tradex CO., LTD. — 專為一般筆電打造的本地優先、零遙測桌面 AI 工作室" src="assets/brand/social-preview-1280x640.png" width="100%">
+</p>
 
-**繁體中文** | [简体中文](README.zh-CN.md) | [English](README.en.md)
+<h1 align="center">OpenLoom</h1>
+
+<p align="center">
+  <b>OpenLoom × 躍創科技股份有限公司（Tradex CO., LTD.）</b><br>
+  <strong>繁體中文</strong> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg"></a>
+  <a href="#快速安裝"><img alt="Platform: Windows x64" src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg"></a>
+  <a href="#系統架構"><img alt="Stack: Tauri v2 + Rust + React" src="https://img.shields.io/badge/Stack-Tauri%20v2%20%7C%20Rust%20%7C%20React-orange.svg"></a>
+</p>
 
 > **專為一般筆電與個人電腦打造的本地優先、零遙測桌面 AI 運行底座與工作室 —— 自動硬體分層規劃、MoE 混合卸載、熱插拔 `llama.cpp` 引擎，並內建統一的 OpenAI + Anthropic 本地 API 網關。**
-
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](#快速安裝)
-[![Stack: Tauri v2 + Rust + React](https://img.shields.io/badge/Stack-Tauri%20v2%20%7C%20Rust%20%7C%20React-orange.svg)](#系統架構)
 
 <p align="center">
   <picture>
