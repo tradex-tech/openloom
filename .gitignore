@@ -1,0 +1,20 @@
+# Rust / Tauri
+/target/
+/src-tauri/target/
+Cargo.lock
+
+# Node / Frontend
+/node_modules/
+/dist/
+/.vite/
+*.local
+
+# OS / Editor / Logs
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Internal planning docs (not published)
+/docs/

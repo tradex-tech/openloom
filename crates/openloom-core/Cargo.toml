@@ -1,0 +1,17 @@
+[package]
+name = "openloom-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Pure domain logic core for OpenLoom (zero OS / zero Tauri dependencies)"
+
+[features]
+ts = ["dep:ts-rs"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+ts-rs = { version = "10", optional = true }

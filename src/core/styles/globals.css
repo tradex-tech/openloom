@@ -1,0 +1,134 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f4f6fa;
+  --bg-surface: #ffffff;
+  --bg-muted: #eef1f6;
+  --bg-well: #e5e9f0;
+  --border-subtle: #dce1ea;
+  --text-primary: #111318;
+  --text-secondary: #525866;
+  --text-muted: #707881;
+  --cta: #111318;
+  --cta-hover: #272b33;
+  --on-cta: #ffffff;
+  --accent: #0284c7;
+  --accent-hover: #0369a1;
+  --accent-sky: #0ea5e9;
+  --accent-emerald: #047857;
+  --accent-amber: #b45309;
+  --accent-soft: #e7f2ff;
+  --code-bg: #f6f8fb;
+  --on-code: #181c20;
+  --shadow-bento: 0 1px 2px rgba(17, 19, 24, 0.04), 0 4px 12px rgba(17, 19, 24, 0.025);
+  --syn-keyword: #0550ae;
+  --syn-string: #0a6e3e;
+  --syn-comment: #6e7781;
+  --syn-number: #953800;
+  --syn-fn: #6639ba;
+  --syn-type: #0284c7;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-canvas: #0b0e14;
+  --bg-surface: #131720;
+  --bg-muted: #1a202c;
+  --bg-well: #222938;
+  --border-subtle: #262e3d;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --cta: #ffffff;
+  --cta-hover: #e5e8ee;
+  --on-cta: #111318;
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-sky: #38bdf8;
+  --accent-emerald: #34d399;
+  --accent-amber: #f59e0b;
+  --accent-soft: #0c2d48;
+  --code-bg: #0d1117;
+  --on-code: #e2e8f0;
+  --shadow-bento: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.2);
+  --syn-keyword: #79c0ff;
+  --syn-string: #7ee787;
+  --syn-comment: #8b949e;
+  --syn-number: #ffa657;
+  --syn-fn: #d2a8ff;
+  --syn-type: #38bdf8;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Inter", "Segoe UI", "Microsoft JhengHei", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-card {
+  box-shadow: var(--shadow-bento);
+}
+
+/* Subtle 6px desktop scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-subtle);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted);
+}
+
+/* Smooth slide-over drawer motion */
+@keyframes ol-slide-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in-right {
+  animation: ol-slide-in-right 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes ol-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: ol-fade-in 140ms ease-out;
+}
