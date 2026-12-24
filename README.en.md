@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="OpenLoom × Tradex CO., LTD. — Local-First, Zero-Telemetry Desktop AI Studio for Everyday Laptops" src="assets/brand/social-preview-1280x640.png" width="100%">
+  <img alt="OpenLoom × Tradex CO., LTD. — Local-First, Zero-Telemetry Desktop AI Studio for Everyday Laptops" src="assets/brand/readme-banner.png" width="100%">
 </p>
 
 <h1 align="center">OpenLoom</h1>

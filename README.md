@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="OpenLoom × Tradex CO., LTD. — 專為一般筆電打造的本地優先、零遙測桌面 AI 工作室" src="assets/brand/social-preview-1280x640.png" width="100%">
+  <img alt="OpenLoom × Tradex CO., LTD. — 專為一般筆電打造的本地優先、零遙測桌面 AI 工作室" src="assets/brand/readme-banner.png" width="100%">
 </p>
 
 <h1 align="center">OpenLoom</h1>
