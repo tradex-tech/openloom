@@ -11,7 +11,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/chat-dark.png">
-    <img alt="OpenLoom Chat Studio" src="assets/screenshots/chat-light.png" width="100%">
+    <img alt="OpenLoom Windows local LLM chat studio with Light/Dark themes, project folders, Rust syntax highlighting, and live TTFT telemetry" src="assets/screenshots/chat-light.png" width="100%">
   </picture>
 </p>
 
@@ -26,33 +26,70 @@ OpenLoom is developed and open-sourced by **[Tradex CO., LTD. (躍創科技股�
 ### Model Hub & Pre-Flight Fit (Repo-Grouped Aligned Table)
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/models-dark.png">
-  <img alt="OpenLoom Model Hub" src="assets/screenshots/models-light.png" width="100%">
+  <img alt="OpenLoom GGUF model search and Pre-Flight Fit preview across HuggingFace and ModelScope with hardware fit scores" src="assets/screenshots/models-light.png" width="100%">
 </picture>
 
 ### Hardware & Engines (Symmetrical Live Telemetry & Quick Benchmark)
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hardware-dark.png">
-  <img alt="OpenLoom Hardware and Engines" src="assets/screenshots/hardware-light.png" width="100%">
+  <img alt="OpenLoom Intel Arc iGPU live VRAM monitoring, P-Core detection, and hot-pluggable llama.cpp engine manager" src="assets/screenshots/hardware-light.png" width="100%">
 </picture>
 
 ### Local API Gateway (OpenAI + Anthropic Compatible)
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/gateway-dark.png">
-  <img alt="OpenLoom Local API Gateway" src="assets/screenshots/gateway-light.png" width="100%">
+  <img alt="OpenLoom local OpenAI and Anthropic compatible API gateway with one-click configs for Cursor, OpenCode, CC Switch, and Claude Code" src="assets/screenshots/gateway-light.png" width="100%">
 </picture>
 
 ---
 
 ## Why OpenLoom?
 
-Most local AI tools struggle on **integrated GPUs with shared WDDM memory** (e.g. Intel Core Ultra + Intel Arc, AMD Radeon iGPUs) and **large MoE models** — either crashing with OOM or falling back to slow CPU execution. OpenLoom fixes that out of the box:
+Running local LLMs on everyday laptops usually hits three walls: **misdetected iGPU memory, duplicated model storage, and cryptic CLI flags.** OpenLoom removes all of them automatically:
 
-- **Hardware-Aware Auto-Tiering** — Probes Windows DXGI (`DedicatedVideoMemory` vs. `SharedSystemMemory`), live system-wide GPU VRAM usage via PDH, and Intel **P-Core counts** via `GetLogicalProcessorInformationEx`. Automatically selects `Vulkan` / `CUDA` / `CPU`, Flash Attention (`-fa on`), KV cache quantization (`q8_0`), hybrid CPU dual-threading (`-t` / `-tb`), adaptive batch sizing (`-b` / `-ub`), and MoE layer offloading (`--n-cpu-moe N`), with automatic OOM downgrade retries.
-- **Hot-Pluggable `llama.cpp` Engine Manager** — Engine binaries are completely decoupled from the app shell. Fetch official releases with SHA-256 verification, switch/rollback versions, or import offline `.zip` bundles.
-- **Zero-Copy Model Hub & Pre-Flight Fit** — Mount local `.gguf` folders and reuse existing **Ollama / LM Studio** models read-only without duplicating files. Search **HuggingFace**, **`hf-mirror`**, and **ModelScope** with repo-grouped single-row aligned variant tables, auxiliary GGUF filtering (`mmproj` / `imatrix` / `vocab`), resumable downloads, and **L2 HTTP Range Pre-Flight preview** (parses remote GGUF headers in ≤ 8 MiB before downloading).
-- **Dual-Theme Bento Chat Studio** — Frameless custom titlebar, zero-occlusion message viewport, **Projects / Groups** sidebar (with drag-and-drop, move menu, and per-project default System Prompt inheritance), thinking-block rendering, dual-theme syntax-highlighted code blocks, live TTFT / Prefill / Decode / VRAM telemetry badges, and a 3-second Quick Local Benchmark.
-- **Harness-Grade Local API Gateway** — Serves both **OpenAI** (`/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/models`) and **Anthropic Messages** (`/v1/messages`, including `tools`, `tool_use`, `tool_result`, and `thinking` SSE translation) on `http://127.0.0.1:11435`. Includes **Auto-Wake**, idle VRAM auto-unload, optional API key, CORS support, and one-click snippets for **OpenCode**, **CC Switch**, **Magpie**, and **Cursor**.
-- **Privacy First** — 100% offline-capable UI (no external CDN fonts/assets), SQLite WAL local storage, and zero telemetry.
+| Common Pain Point | Typical Local Tools | OpenLoom |
+| :--- | :--- | :--- |
+| **iGPU / 30B MoE crashes with OOM or runs slowly** | Misread WDDM shared memory limits, crash, or drop to CPU | Detects **Intel Arc iGPU & P-Cores**, splits MoE layers across GPU + RAM, and auto-recovers on OOM |
+| **Disk space wasted by duplicate copies** | Ollama, LM Studio, and other apps store separate copies | **Zero-copy read-only reuse** of local folders and existing Ollama / LM Studio models |
+| **Downloading 15+ GB models blindly** | Find out it doesn't fit only after download finishes | **Pre-Flight Fit** inspects remote GGUF headers in ≤ 8 MiB to show exact memory fit before download |
+| **Waiting for app updates to update `llama.cpp`** | Engine binary bundled inside the installer | **Hot-pluggable `llama.cpp`** with SHA-256 verification, version rollback, and offline `.zip` import |
+| **Painful setup for AI coding tools** | Single protocol only; VRAM stays locked when idle | **OpenAI + Anthropic** local gateway with Auto-Wake, idle VRAM unload, and 1-click config copy |
+
+### Core Capabilities
+
+| | |
+| :--- | :--- |
+| **Auto-Tiering Planner**<br>Uses DXGI, live PDH VRAM usage, and P-Core detection to auto-tune backend, quantized KV cache, and MoE hybrid offloading out of the box. | **Federated Model Hub & Pre-Flight**<br>Searches HuggingFace, `hf-mirror`, and ModelScope with repo-grouped aligned tables, auxiliary GGUF filtering, resumable downloads, and header previews. |
+| **Dual-Theme Bento Chat Studio**<br>Frameless unified titlebar, zero-occlusion reading layout, **Projects / Groups** sidebar (drag-and-drop + inherited System Prompts), and live TTFT / Decode / VRAM metrics. | **Harness-Grade Local API Gateway**<br>Runs on `http://127.0.0.1:11435` with full Tool Calling & Thinking SSE translation for **Cursor, OpenCode, CC Switch, Claude Code, and Magpie**. |
+| **Hot-Pluggable Engines & 3s Benchmark**<br>Decoupled `llama.cpp` management with rollback and deterministic micro-benchmarking for real Prefill, Decode, and peak memory numbers. | **100% Local-First & Zero Telemetry**<br>No external CDN assets, local SQLite WAL storage, zero hardware fingerprinting, and Windows Job Object cleanup with zero orphan processes. |
+
+---
+
+## FAQ
+
+<details>
+<summary><b>Can I run local LLMs smoothly without a discrete NVIDIA GPU (e.g. Intel Core Ultra / Arc laptops)?</b></summary>
+
+Yes. OpenLoom is built specifically for everyday hybrid laptops — detecting Intel Arc WDDM shared GPU memory and P-Cores automatically while defaulting to Vulkan and `q8_0` KV cache quantization. A 32GB Intel Arc laptop runs 8B–14B models comfortably and handles large MoE models like `Qwen3-Coder-30B-A3B` via hybrid GPU + RAM offloading.
+</details>
+
+<details>
+<summary><b>If I already use Ollama or LM Studio, do I need to re-download my models?</b></summary>
+
+No. Click **Scan Local + Ollama / LM Studio** inside the **Models** tab to mount and launch your existing GGUF files in **read-only, zero-copy** mode without duplicating disk usage.
+</details>
+
+<details>
+<summary><b>How do I connect Cursor, Claude Code (CC Switch), or OpenCode to OpenLoom?</b></summary>
+
+Open the **API Gateway** tab and copy the pre-filled snippet. OpenLoom serves both OpenAI-compatible endpoints (`http://127.0.0.1:11435/v1`) and Anthropic Messages (`http://127.0.0.1:11435`), with Auto-Wake on incoming requests and idle VRAM auto-unload. See the [API Integration Guide](guides/API-INTEGRATION.md).
+</details>
+
+<details>
+<summary><b>Does OpenLoom upload my chats or hardware specs?</b></summary>
+
+Never. OpenLoom is **100% local-first with zero telemetry**. All conversations, project groups, and fit scoring run locally, and outbound searches to HuggingFace / ModelScope contain zero hardware data.
+</details>
 
 ---
 

@@ -11,7 +11,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/chat-dark.png">
-    <img alt="OpenLoom 對話工作室" src="assets/screenshots/chat-light.png" width="100%">
+    <img alt="OpenLoom Windows 本地大模型對話工作室（深色／淺色雙主題、專案群組側邊欄、Rust 程式碼高亮與 TTFT 速度指標）" src="assets/screenshots/chat-light.png" width="100%">
   </picture>
 </p>
 
@@ -26,33 +26,70 @@ OpenLoom 由 **[躍創科技股份有限公司（Tradex CO., LTD.）](https://ww
 ### 模型庫與 Pre-Flight 預演（單行對齊版本表）
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/models-dark.png">
-  <img alt="OpenLoom 模型庫" src="assets/screenshots/models-light.png" width="100%">
+  <img alt="OpenLoom GGUF 模型搜尋與 Pre-Flight Fit 下載前預演介面（HuggingFace / ModelScope 分組、量化評級與硬體適配分數）" src="assets/screenshots/models-light.png" width="100%">
 </picture>
 
 ### 硬體與引擎（對稱即時監控與 3 秒跑分）
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hardware-dark.png">
-  <img alt="OpenLoom 硬體與引擎" src="assets/screenshots/hardware-light.png" width="100%">
+  <img alt="OpenLoom Intel Arc 核顯即時顯存監控、P-Core 探測與熱插拔 llama.cpp 引擎管理介面" src="assets/screenshots/hardware-light.png" width="100%">
 </picture>
 
 ### 本地 API 網關（相容 OpenAI 與 Anthropic）
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/gateway-dark.png">
-  <img alt="OpenLoom 本地 API 網關" src="assets/screenshots/gateway-light.png" width="100%">
+  <img alt="OpenLoom 本地 OpenAI 與 Anthropic 相容 API 網關（支援 Cursor、OpenCode、CC Switch、Claude Code 一鍵複製配置）" src="assets/screenshots/gateway-light.png" width="100%">
 </picture>
 
 ---
 
 ## 為什麼選擇 OpenLoom？
 
-多數本地 AI 工具在面對 **核顯共享顯存（WDDM）**（如 Intel Core Ultra + Intel Arc、AMD Radeon 核顯）與 **大型 MoE（混合專家）模型** 時，常出現「硬體明明跑得動，卻直接 OOM 或掉回純 CPU 龜速」的問題。OpenLoom 專為解決這些痛點而設計：
+一般筆電跑本地大模型時，常卡在「顯存上限誤判、硬碟重複佔用、參數難調」。OpenLoom 把這些繁瑣工作交給底層自動完成：
 
-- **硬體感知 Auto-Tiering 智慧規劃**：在 Windows 透過 DXGI 精準區分專用顯存與 WDDM 共享顯存上限，透過 PDH 讀取即時全系統 GPU 顯存佔用，並以 `GetLogicalProcessorInformationEx` 偵測 Intel **P-Core 效能核數**。自動配置 `Vulkan` / `CUDA` / `CPU`、Flash Attention (`-fa on`)、KV Cache 量化 (`q8_0`)、雙執行緒 (`-t` / `-tb`)、動態 batch (`-b` / `-ub`) 與 MoE 混合卸載 (`--n-cpu-moe N`)，遇 OOM 自動降檔重試。
-- **熱插拔 `llama.cpp` 推理引擎**：引擎執行檔與主程式徹底解耦，支援抓取官方版本（含 SHA-256 校驗）、多版本切換／回滾與離線 `.zip` 匯入。
-- **零拷貝模型庫 ＋ Pre-Flight Fit 下載前預演**：掛載任意本機 `.gguf` 資料夾並**唯讀複用**既有 **Ollama / LM Studio** 模型（絕不雙倍佔用硬碟）。整合 **HuggingFace**、**`hf-mirror`** 與 **ModelScope** 搜尋，依作者／倉庫分組並以單行對齊表格呈現各量化版本（自動過濾 `mmproj` / `imatrix` / `vocab` 等非主模型輔助檔），支援斷點續傳與 **L2 HTTP Range 遠端檔頭預演**（下載前僅讀 ≤ 8 MiB 即預測三段記憶體分配）。
-- **雙主題 Bento 對話工作室**：一體化無邊框自訂標題列、零遮擋閱讀式對話介面、**專案／群組（Projects / Groups）側邊欄**（支援拖曳整理、一鍵移動與專案級預設 System Prompt 繼承）、思考區塊折疊、雙主題程式碼語法高亮、即時 TTFT / Prefill / Decode / VRAM 體檢條，以及一鍵 3 秒微基準跑分。
-- **Harness 等級本地 API 網關**：於 `http://127.0.0.1:11435` 同時提供 **OpenAI**（`/v1/chat/completions`、`/v1/completions`、`/v1/embeddings`、`/v1/models`）與 **Anthropic Messages**（`/v1/messages`，完整支援 `tools`、`tool_use`、`tool_result` 與 `thinking` SSE 轉換）。支援請求自動喚醒（Auto-Wake）、閒置自動釋放顯存、可選 API Key、CORS，並附 **OpenCode / CC Switch / Magpie / Cursor** 一鍵複製配置。
-- **極致隱私與離線優先**：UI 零外部 CDN 字型或資源依賴，本地 SQLite WAL 儲存，零資料外傳。
+| 常見痛點 | 一般本地工具 | OpenLoom |
+| :--- | :--- | :--- |
+| **核顯 / 30B MoE 容易爆顯存或變龜速** | 誤判 WDDM 共享顯存上限，直接 OOM 或掉回純 CPU | 精準偵測 **Intel Arc 核顯與 P-Core**，自動混跑 GPU + RAM 並在 OOM 時自動降檔重試 |
+| **硬碟被多套工具重複塞爆** | Ollama、LM Studio 與其他工具各自存一份模型 | **零拷貝唯讀接管**本機資料夾與既有 Ollama / LM Studio 模型，絕不重複佔空間 |
+| **抓十幾 GB 模型像開盲盒** | 下載完才發現電腦根本跑不動 | **Pre-Flight Fit** 下載前僅讀 ≤ 8 MiB 檔頭，提前算出精準記憶體配置與體驗評級 |
+| **引擎更新總要等主程式發版** | 推理核心綁死在安裝包裡，無法自行回滾 | **熱插拔 `llama.cpp`**，支援 SHA-256 官方一鍵安裝、多版本切換與離線 `.zip` 匯入 |
+| **串接 AI 寫程式工具設定麻煩** | 只支援單一協定，閒置時還一直佔著顯存 | 內建 **OpenAI + Anthropic 雙協定**本地網關，支援請求自動喚醒、閒置卸載與一鍵複製配置 |
+
+### 核心能力一覽
+
+| | |
+| :--- | :--- |
+| **Auto-Tiering 智慧規劃**<br>依 DXGI、即時 PDH 顯存與 P-Core 效能核數自動配置後端、量化 KV Cache 與 MoE 混合卸載，開箱即達最佳速度。 | **聯邦模型庫與預演**<br>整合 HuggingFace、`hf-mirror` 與 ModelScope 搜尋，自動分組量化版本並過濾輔助雜訊檔，支援斷點續傳與下載前預演。 |
+| **雙主題 Bento 對話工作室**<br>一體化無邊框標題列、零遮擋閱讀介面、**專案群組側邊欄**（拖曳分類 + 專案級 System Prompt），並即時顯示 TTFT / Decode / VRAM 體檢條。 | **Harness 等級本地 API 網關**<br>固定 `http://127.0.0.1:11435`，完整支援 Tool Calling 與 Thinking 串流，一鍵接入 **Cursor、OpenCode、CC Switch、Claude Code、Magpie**。 |
+| **熱插拔引擎與 3 秒跑分**<br>主程式與 `llama.cpp` 徹底解耦，支援一鍵回滾與微基準測試，真實量化 Prefill、Decode 與顯存峰值。 | **100% 本地優先與零遙測**<br>無外部 CDN 資源、本地 SQLite WAL 儲存、零硬體指紋上報，並透過 Windows Job Object 確保關閉時無殘留進程。 |
+
+---
+
+## 常見問題（FAQ）
+
+<details>
+<summary><b>沒有 NVIDIA 獨立顯卡（例如 Intel Core Ultra / Arc 核顯筆電）可以順跑本地大模型嗎？</b></summary>
+
+可以。OpenLoom 專為一般筆電優化，會自動識別 Intel Arc 共享顯存上限與 P-Core 效能核，並優先採用 Vulkan 後端與 `q8_0` KV Cache 量化。32GB 記憶體的 Intel Arc 筆電實測可順跑 8B–14B 模型，並透過 MoE 混合卸載運行如 `Qwen3-Coder-30B-A3B` 等大型模型。
+</details>
+
+<details>
+<summary><b>已經裝了 Ollama 或 LM Studio，使用 OpenLoom 需要重新下載模型嗎？</b></summary>
+
+不需要。在「模型庫」點擊 **掃描本機 + Ollama / LM Studio**，即可直接以**唯讀、零拷貝**方式索引並啟動你原本的模型檔案，不會多佔用硬碟空間，也不會修改或刪除原資料夾內容。
+</details>
+
+<details>
+<summary><b>如何把 Cursor、Claude Code（CC Switch）或 OpenCode 接到 OpenLoom？</b></summary>
+
+開啟「API 接入」分頁即可一鍵複製設定。OpenLoom 同時提供 OpenAI 相容端點（`http://127.0.0.1:11435/v1`）與 Anthropic Messages 端點（`http://127.0.0.1:11435`），並支援收到請求時自動喚醒模型、閒置自動釋放顯存。詳見 [API 接入教學](guides/API-INTEGRATION.md)。
+</details>
+
+<details>
+<summary><b>OpenLoom 會上傳我的對話內容或電腦硬體資訊嗎？</b></summary>
+
+絕對不會。OpenLoom 採 **100% 本地優先、零遙測** 設計，所有對話紀錄、專案群組與模型適配計算皆在本機完成，發往 HuggingFace / ModelScope 的搜尋請求也不包含任何硬體資訊。
+</details>
 
 ---
 
