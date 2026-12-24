@@ -1,6 +1,6 @@
 # OpenLoom
 
-[English](README.md) | **繁體中文**
+[English](README.md) | **繁體中文** | [简体中文](README.zh-CN.md)
 
 > **專為一般筆電與個人電腦打造的本地優先、零遙測桌面 AI 運行底座與工作室 —— 自動硬體分層規劃、MoE 混合卸載、熱插拔 `llama.cpp` 引擎，並內建統一的 OpenAI + Anthropic 本地 API 網關。**
 
@@ -8,7 +8,38 @@
 [![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)](#快速安裝)
 [![Stack: Tauri v2 + Rust + React](https://img.shields.io/badge/Stack-Tauri%20v2%20%7C%20Rust%20%7C%20React-orange.svg)](#系統架構)
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/chat-dark.png">
+    <img alt="OpenLoom 對話工作室" src="assets/screenshots/chat-light.png" width="100%">
+  </picture>
+</p>
+
 OpenLoom 由 **[躍創科技股份有限公司（Tradex CO., LTD.）](https://www.tradex-tech.com/)** 開發並開源。**100% 本地運行、零遙測、零硬體指紋上報**，所有模型適配評估皆於本機完成。
+
+---
+
+## 畫面預覽
+
+*以下截圖會自動跟隨你的 GitHub 淺色／深色外觀切換。*
+
+### 模型庫與 Pre-Flight 預演（單行對齊版本表）
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/models-dark.png">
+  <img alt="OpenLoom 模型庫" src="assets/screenshots/models-light.png" width="100%">
+</picture>
+
+### 硬體與引擎（對稱即時監控與 3 秒跑分）
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hardware-dark.png">
+  <img alt="OpenLoom 硬體與引擎" src="assets/screenshots/hardware-light.png" width="100%">
+</picture>
+
+### 本地 API 網關（相容 OpenAI 與 Anthropic）
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/gateway-dark.png">
+  <img alt="OpenLoom 本地 API 網關" src="assets/screenshots/gateway-light.png" width="100%">
+</picture>
 
 ---
 
@@ -39,6 +70,14 @@ OpenLoom 由 **[躍創科技股份有限公司（Tradex CO., LTD.）](https://ww
 1. 進入 **硬體與引擎** → 點擊 **取得官方最新版本** 安裝 `llama.cpp`（或匯入離線 `.zip`）。
 2. 進入 **模型庫** → 掃描本機資料夾 / Ollama / LM Studio，或搜尋遠端 GGUF 並使用 **下載前預演**。
 3. 在任何頁面點擊 **右上角模型狀態膠囊** → 選擇模型並按下 **一鍵啟動模型**。
+
+---
+
+## 使用教學
+
+- **[快速上手指南（英文）](guides/QUICKSTART.md)** — 引擎安裝、零拷貝複用 Ollama / LM Studio、Pre-Flight 預演與專案群組對話整理。
+- **[外部工具 API 接入教學（英文）](guides/API-INTEGRATION.md)** — 連接 **Cursor**、**OpenCode**、**CC Switch / Claude Code** 與 **Magpie** 至 `http://127.0.0.1:11435`。
+- **[Intel Arc 核顯與 MoE 調校指南（英文）](guides/INTEL-ARC-TUNING.md)** — Intel Core Ultra 筆電最佳化實戰（共享顯存覆寫、P-Core 雙執行緒與 30B MoE 順跑技巧）。
 
 ---
 

@@ -12,7 +12,7 @@ export function CopyConfigCard({ snippet }: CopyConfigCardProps) {
   const { t } = useTranslation();
 
   return (
-    <Card className="flex flex-col justify-between gap-3 p-4">
+    <Card className="flex flex-col justify-start gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold">{t(snippet.titleKey)}</span>
         <div className="flex items-center gap-2">
