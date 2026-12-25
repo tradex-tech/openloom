@@ -33,6 +33,7 @@ import type {
 } from "@/core/types/ipc";
 import { useAppStore } from "@/features/settings/useAppStore";
 import { formatBytesCompact, isTauriRuntime } from "@/features/studio/studioUtils";
+import { ImageRankingsBoard } from "./ModelRankingsBoard";
 import { basenameOf, formatDownloads } from "./groupResults";
 
 interface StudioModelCatalogProps {
@@ -53,17 +54,6 @@ function ratingDotClass(rating: ExperienceRating): string {
       return "bg-red-500";
   }
 }
-
-const IMAGE_SCENARIO_CHIPS: ReadonlyArray<{
-  key: "edit" | "poster" | "fast" | "light" | "sdxl";
-  query: string;
-}> = [
-  { key: "edit", query: "Qwen-Image-Edit GGUF" },
-  { key: "poster", query: "Qwen-Image GGUF" },
-  { key: "fast", query: "FLUX.1-schnell GGUF" },
-  { key: "light", query: "Z-Image-Turbo GGUF" },
-  { key: "sdxl", query: "sdxl-turbo" },
-];
 
 export function StudioModelCatalog({ mode, onDownloadStarted }: StudioModelCatalogProps) {
   const { t } = useTranslation();
@@ -496,39 +486,50 @@ export function StudioModelCatalog({ mode, onDownloadStarted }: StudioModelCatal
               </Button>
             </div>
 
-            {/* Human-friendly scenario quick-search chips */}
-            <div className="flex flex-wrap items-center gap-2">
-              {IMAGE_SCENARIO_CHIPS.map((sc) => (
-                <button
-                  key={sc.key}
-                  type="button"
-                  onClick={() => void runSearch({ query: sc.query })}
-                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
-                >
-                  {t(`studio.models.scenarios.${sc.key}`)}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 text-xs text-[var(--text-secondary)]">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={onlyFitting}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setOnlyFitting(checked);
-                    if (lastQuery) void runSearch({ query: lastQuery, onlyFitting: checked });
-                  }}
-                  className="accent-[var(--accent)]"
-                />
-                <span>{t("models.onlyFitting")}</span>
-              </label>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                {t("studio.models.searchHint")}
-              </span>
-            </div>
+            {hasSearched && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 text-xs text-[var(--text-secondary)]">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={onlyFitting}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setOnlyFitting(checked);
+                      if (lastQuery) void runSearch({ query: lastQuery, onlyFitting: checked });
+                    }}
+                    className="accent-[var(--accent)]"
+                  />
+                  <span>{t("models.onlyFitting")}</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    {t("studio.models.searchHint")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHasSearched(false);
+                      setQuery("");
+                      setLastQuery("");
+                      setRemoteResults([]);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                    {t("rankings.backToBoard")}
+                  </button>
+                </div>
+              </div>
+            )}
           </Card>
+
+          {!hasSearched && (
+            <ImageRankingsBoard
+              mirror={mirror}
+              catalog={catalog}
+              onDownloadCatalog={(item) => void handleDownloadCatalog(item)}
+            />
+          )}
 
           {/* Author-Grouped Collapsible Search Results matching LLM RemoteSearch UX */}
           {hasSearched && (

@@ -4,8 +4,9 @@ use std::sync::Arc;
 
 use openloom_core::{
     AppError, DirectorySourceType, DownloadTask, MirrorId, ModelDirectory, ModelRecord,
-    PreFlightResult, RemoteModelResult, ScanSummary,
+    PreFlightResult, RankingsSnapshot, RemoteModelResult, ScanSummary,
 };
+use openloom_runtime::hub::rankings::load_evaluated_rankings;
 use openloom_runtime::{create_hardware_probe, EventSink};
 use openloom_runtime::hub::preflight::preflight_remote_gguf_with_token;
 use openloom_runtime::hub::scanner::scan_all_models;
@@ -192,4 +193,24 @@ pub async fn resume_download(
 #[tauri::command]
 pub async fn cancel_download(task_id: String, state: State<'_, AppState>) -> Result<(), AppError> {
     state.downloader.cancel_download(&task_id).await
+}
+
+#[tauri::command]
+pub async fn get_model_rankings(
+    mirror: Option<MirrorId>,
+    force_refresh: Option<bool>,
+    state: State<'_, AppState>,
+) -> Result<RankingsSnapshot, AppError> {
+    let hw = create_hardware_probe().snapshot().await?;
+    let active_mirror = mirror.unwrap_or(MirrorId::HuggingFace);
+    let installed_llm = state.store.list_models().unwrap_or_default();
+    let installed_studio = state.store.list_studio_models(None).unwrap_or_default();
+    load_evaluated_rankings(
+        &hw,
+        active_mirror,
+        force_refresh.unwrap_or(false),
+        &installed_llm,
+        &installed_studio,
+    )
+    .await
 }

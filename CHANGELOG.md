@@ -5,6 +5,24 @@ All notable changes to OpenLoom are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-25
+
+**Best Models for Your PC**: hardware-aware LLM & Image model rankings directly inside `Models -> Discover` with zero telemetry and automatic static JSON sync.
+
+### Added
+- **Hardware-Aware Model Rankings Board (`LlmRankingsBoard` + `ImageRankingsBoard`)**:
+  - Replaces the empty default state of `Models -> Discover` (for both `LLM` and `Image & Edit` domains) with ranked open-weight recommendations evaluated locally against your live hardware snapshot; typing a search query switches seamlessly to live search.
+  - Parallel 3-score columns displaying official **LMArena Arena Score (Elo)** ratings (`Overall / Coding / Reasoning [Hard Prompts]` for LLMs and `Overall / T2I / Edit` for Image & Edit models), with hover tooltips explaining the source and unranked sub-arenas shown as `—`.
+  - 3-tier hardware scope switcher: `Fast / Smooth` (default), `Include Slow` (reveals stretch-RAM & MoE `mmap` models), and `All Models`.
+  - Optional `Show closed-source baselines` toggle populated automatically with the top proprietary model per lab from LMArena (`lmarena-ai/leaderboard-dataset`) rendered as muted reference rows.
+  - Automatically picks the optimal GGUF quantization for your machine per ranked model, flags `NEW` entries, shows `Use` / `Installed` for models already present locally, and downloads via the free multi-connection accelerator.
+- **Zero-Telemetry Official LMArena Auto-Sync**:
+  - Canonical `data/rankings.json` bundled for instant offline display, refreshed from GitHub at most once per 24h (`%LOCALAPPDATA%\OpenLoom\rankings_cache.json`) with zero hardware info sent outbound.
+  - Weekly GitHub Actions sync workflow (`update-rankings.yml` & `scripts/sync-rankings.mjs`) parses official `lmarena-ai/leaderboard-dataset` Parquet snapshots (`text`, `text_to_image`, `image_edit`) via pure-JS `hyparquet` and live-verifies Hugging Face GGUF filenames, shards, and sizes.
+
+### Fixed
+- **Rust 1.101 Clippy Compatibility**: Replaced `unwrap_or_else` with `unwrap_or` in `crates/openloom-runtime/src/chat/mod.rs` so GitHub Actions CI passes on Rust `1.101+`.
+
 ## [0.2.0] - 2026-12-25
 
 **OpenLoom Local Studio & Free Multi-Connection Downloader**: conversational local image creation, editing, upscaling, redesigned Model Hub, and zero-server-cost parallel model downloads — with zero Python and zero telemetry.

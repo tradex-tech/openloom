@@ -197,6 +197,7 @@ export function ModelsPage({ onLaunchModel, initialDomain = "llm" }: ModelsPageP
             <RemoteSearch
               onPreview={setPreviewItem}
               onDownload={(item) => void handleStartDownload(item)}
+              onLaunchModel={onLaunchModel}
             />
           )}
           <PreFlightPreviewModal

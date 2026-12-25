@@ -25,6 +25,7 @@ import type {
   PreFlightResult,
   Project,
   QuickEditOps,
+  RankingsSnapshot,
   RemoteModelResult,
   RuntimeStatus,
   SamplingOverrides,
@@ -144,6 +145,15 @@ export const tauriClient = {
     hideDegraded?: boolean;
   }): Promise<RemoteModelResult[]> {
     return callIpc<RemoteModelResult[]>("search_remote_models", params);
+  },
+  getModelRankings(params?: {
+    mirror?: MirrorId;
+    forceRefresh?: boolean;
+  }): Promise<RankingsSnapshot> {
+    return callIpc<RankingsSnapshot>("get_model_rankings", {
+      mirror: params?.mirror ?? null,
+      forceRefresh: params?.forceRefresh ?? false,
+    });
   },
   preflightRemoteGguf(params: {
     repoId: string;

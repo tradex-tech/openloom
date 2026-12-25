@@ -709,5 +709,45 @@
       "promptEnhanced": "已透過本機 LLM 優化提示詞。",
       "noImageModelInstalled": "尚未安裝圖像生成模型，請先至「模型庫 → 圖像與編圖模型」下載或掃描本機模型。"
     }
+  },
+  "rankings": {
+    "llmTitle": "本機最強語言模型榜",
+    "imageTitle": "本機最強圖像與編圖模型榜",
+    "scope": {
+      "fast_smooth": "極速／流暢",
+      "include_slow": "含可用（較慢）",
+      "all": "全部模型"
+    },
+    "llmSort": {
+      "overall": "綜合最強",
+      "coding": "程式最強",
+      "reasoning": "推理最強",
+      "lightweight": "輕量極速"
+    },
+    "imageSort": {
+      "overall": "綜合最強",
+      "t2i": "文生圖",
+      "edit": "指令改圖"
+    },
+    "showClosed": "顯示閉源模型作為實力基準",
+    "closedBadge": "閉源基準",
+    "cloudOnly": "雲端閉源",
+    "newBadge": "NEW",
+    "colOverall": "綜合",
+    "colCoding": "程式",
+    "colReasoning": "推理",
+    "colT2i": "文生圖",
+    "colEdit": "指令改圖",
+    "colRecommendedQuant": "推薦量化與大小",
+    "emptyScope": "此硬體範圍下暫無模型，試著切換至「含可用（較慢）」查看更多選擇。",
+    "sourcesLabel": "評測參考來源",
+    "updatedAt": "更新 {{date}}",
+    "refreshBtn": "同步最新榜單",
+    "backToBoard": "返回最強排行",
+    "scoreHelp": {
+      "title": "LMArena Arena Score (Elo)",
+      "llmBody": "分數直接同步自 LMArena 官方資料集（Text Arena Elo，越高越強）。綜合對應 overall、程式對應 coding、推理對應 hard_prompts。顯示「—」表示該模型尚未在該子榜單獲得評分。",
+      "imageBody": "分數直接同步自 LMArena 官方資料集（Text-to-Image 與 Image Edit Arena Elo，越高越強）。若同時具備兩項分數則取平均作為綜合分；顯示「—」表示未參與該子榜單評測。"
+    }
   }
 }

@@ -1,0 +1,921 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-24",
+  "sources": [
+    {
+      "id": "lmarena",
+      "name": "LMArena",
+      "url": "https://lmarena.ai"
+    },
+    {
+      "id": "lmarena-dataset",
+      "name": "LMArena Dataset (HF)",
+      "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face GGUF",
+      "url": "https://huggingface.co"
+    }
+  ],
+  "llm": [
+    {
+      "id": "gpt-6.3-astra-max",
+      "name": "GPT-6.3 Astra (Max)",
+      "provider": "OpenAI",
+      "paramsLabel": "Cloud",
+      "isOpenWeight": false,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1547.5,
+      "codingScore": 1569.1,
+      "reasoningScore": 1569.3,
+      "sourceNote": "LMArena Text Arena Elo (Overall #1, Coding #1, Hard Prompts #1, 2026-12-24). Closed-source cloud baseline.",
+      "variants": []
+    },
+    {
+      "id": "gemini-4-carbon-high",
+      "name": "Gemini 4 Carbon (High)",
+      "provider": "Google",
+      "paramsLabel": "Cloud",
+      "isOpenWeight": false,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1539.1,
+      "codingScore": 1549.8,
+      "reasoningScore": 1555.9,
+      "sourceNote": "LMArena Text Arena Elo (Overall #2, Coding #2, Hard Prompts #2, 2026-12-24). Closed-source cloud baseline.",
+      "variants": []
+    },
+    {
+      "id": "gemini-4-argon-high",
+      "name": "Gemini 4 Argon (High)",
+      "provider": "Google",
+      "paramsLabel": "Cloud",
+      "isOpenWeight": false,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1531.5,
+      "codingScore": 1544.8,
+      "reasoningScore": 1546.1,
+      "sourceNote": "LMArena Text Arena Elo (Overall #3, Coding #4, Hard Prompts #4, 2026-12-24). Closed-source cloud baseline.",
+      "variants": []
+    },
+    {
+      "id": "gemini-4-neon-xhigh",
+      "name": "Gemini 4 Neon (xHigh)",
+      "provider": "Google",
+      "paramsLabel": "Cloud",
+      "isOpenWeight": false,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1527.9,
+      "codingScore": 1548.5,
+      "reasoningScore": 1547.5,
+      "sourceNote": "LMArena Text Arena Elo (Overall #4, Coding #3, Hard Prompts #3, 2026-12-24). Closed-source cloud baseline.",
+      "variants": []
+    },
+    {
+      "id": "claude-fable-5.1-max",
+      "name": "Claude Fable 5.1 (Max)",
+      "provider": "Anthropic",
+      "paramsLabel": "Cloud",
+      "isOpenWeight": false,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1511.1,
+      "codingScore": 1528.2,
+      "reasoningScore": 1525.9,
+      "sourceNote": "LMArena Text Arena Elo (Overall #5, Coding #12, Hard Prompts #6, 2026-12-24). Closed-source cloud baseline.",
+      "variants": []
+    },
+    {
+      "id": "claude-opus-5.5-high",
+      "name": "Claude Opus 5.5 (High)",
+      "provider": "Anthropic",
+      "paramsLabel": "Cloud",
+      "isOpenWeight": false,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1509.9,
+      "codingScore": 1536.6,
+      "reasoningScore": 1527,
+      "sourceNote": "LMArena Text Arena Elo (Overall #6, Coding #6, Hard Prompts #5, 2026-12-24). Closed-source cloud baseline.",
+      "variants": []
+    },
+    {
+      "id": "muse-wonder-max",
+      "name": "Muse Wonder (Max)",
+      "provider": "Meta",
+      "paramsLabel": "Cloud",
+      "isOpenWeight": false,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1506.7,
+      "codingScore": 1524.9,
+      "reasoningScore": 1517.3,
+      "sourceNote": "LMArena Text Arena Elo (Overall #7, Coding #13, Hard Prompts #13, 2026-12-24). Closed-source cloud baseline.",
+      "variants": []
+    },
+    {
+      "id": "gemma-4-31b",
+      "name": "Gemma 4 31B",
+      "provider": "Google / Unsloth",
+      "paramsLabel": "31B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1443.1,
+      "codingScore": 1459,
+      "reasoningScore": 1447.9,
+      "sourceNote": "LMArena Text Arena Elo (Overall #78, Coding #98, Hard Prompts #91, 2026-12-24). GGUF verified from unsloth/gemma-4-31B-it-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/gemma-4-31B-it-GGUF",
+          "filename": "gemma-4-31B-it-UD-Q4_K_XL.gguf",
+          "sizeBytes": 18822970304,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-4-31B-it-GGUF",
+          "filename": "gemma-4-31B-it-Q4_K_M.gguf",
+          "sizeBytes": 18323733440,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-4-31B-it-GGUF",
+          "filename": "gemma-4-31B-it-Q8_0.gguf",
+          "sizeBytes": 32635677632,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-27b",
+      "name": "Qwen3.8-27B",
+      "provider": "Alibaba / Unsloth",
+      "paramsLabel": "27B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1442.8,
+      "codingScore": 1481.7,
+      "reasoningScore": 1458.5,
+      "sourceNote": "LMArena Text Arena Elo (Overall #80, Coding #62, Hard Prompts #70, 2026-12-24). GGUF verified from unsloth/Qwen3.8-27B-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/Qwen3.8-27B-GGUF",
+          "filename": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+          "sizeBytes": 17659407264,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.8-27B-GGUF",
+          "filename": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+          "sizeBytes": 16564259744,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.8-27B-GGUF",
+          "filename": "Qwen3.8-27B-UD-IQ4_XS.gguf",
+          "sizeBytes": 14352911264,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.8-27B-GGUF",
+          "filename": "Qwen3.8-27B-Q8_0.gguf",
+          "sizeBytes": 29047086048,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-4-26b-a4b",
+      "name": "Gemma 4 26B A4B",
+      "provider": "Google / Unsloth",
+      "paramsLabel": "26B-A4B",
+      "isOpenWeight": true,
+      "isMoe": true,
+      "isNew": true,
+      "overallScore": 1434.7,
+      "codingScore": 1447.7,
+      "reasoningScore": 1439.5,
+      "sourceNote": "LMArena Text Arena Elo (Overall #100, Coding #121, Hard Prompts #107, 2026-12-24). GGUF verified from unsloth/gemma-4-26B-A4B-it-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/gemma-4-26B-A4B-it-GGUF",
+          "filename": "gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf",
+          "sizeBytes": 17010980576,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-4-26B-A4B-it-GGUF",
+          "filename": "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf",
+          "sizeBytes": 16947541728,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-4-26B-A4B-it-GGUF",
+          "filename": "gemma-4-26B-A4B-it-MXFP4_MOE.gguf",
+          "sizeBytes": 16551048928,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-4-26B-A4B-it-GGUF",
+          "filename": "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf",
+          "sizeBytes": 13597177568,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-27b",
+      "name": "Qwen3.5-27B",
+      "provider": "Alibaba / Unsloth",
+      "paramsLabel": "27B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1409,
+      "codingScore": 1427,
+      "reasoningScore": 1414.7,
+      "sourceNote": "LMArena Text Arena Elo (Overall #155, Coding #156, Hard Prompts #160, 2026-12-24). GGUF verified from unsloth/Qwen3.5-27B-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/Qwen3.5-27B-GGUF",
+          "filename": "Qwen3.5-27B-UD-Q4_K_XL.gguf",
+          "sizeBytes": 17621125024,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.5-27B-GGUF",
+          "filename": "Qwen3.5-27B-Q4_K_M.gguf",
+          "sizeBytes": 16740812704,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.5-27B-GGUF",
+          "filename": "Qwen3.5-27B-Q8_0.gguf",
+          "sizeBytes": 28595763104,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-35b-a3b",
+      "name": "Qwen3.5-35B-A3B",
+      "provider": "Alibaba / Unsloth",
+      "paramsLabel": "35B-A3B",
+      "isOpenWeight": true,
+      "isMoe": true,
+      "isNew": true,
+      "overallScore": 1394.7,
+      "codingScore": 1409,
+      "reasoningScore": 1399.7,
+      "sourceNote": "LMArena Text Arena Elo (Overall #178, Coding #182, Hard Prompts #180, 2026-12-24). GGUF verified from unsloth/Qwen3.5-35B-A3B-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/Qwen3.5-35B-A3B-GGUF",
+          "filename": "Qwen3.5-35B-A3B-UD-Q4_K_XL.gguf",
+          "sizeBytes": 22241950336,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.5-35B-A3B-GGUF",
+          "filename": "Qwen3.5-35B-A3B-Q4_K_M.gguf",
+          "sizeBytes": 22016023168,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.5-35B-A3B-GGUF",
+          "filename": "Qwen3.5-35B-A3B-MXFP4_MOE.gguf",
+          "sizeBytes": 21587638912,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3.5-35B-A3B-GGUF",
+          "filename": "Qwen3.5-35B-A3B-UD-IQ4_XS.gguf",
+          "sizeBytes": 17486174848,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-30b-a3b-2507",
+      "name": "Qwen3-30B-A3B-Instruct (2507)",
+      "provider": "Alibaba / Unsloth",
+      "paramsLabel": "30B-A3B",
+      "isOpenWeight": true,
+      "isMoe": true,
+      "isNew": false,
+      "overallScore": 1383.6,
+      "codingScore": 1416.4,
+      "reasoningScore": 1397.5,
+      "sourceNote": "LMArena Text Arena Elo (Overall #189, Coding #171, Hard Prompts #185, 2026-12-24). GGUF verified from unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF",
+          "filename": "Qwen3-30B-A3B-Instruct-2507-UD-Q4_K_XL.gguf",
+          "sizeBytes": 17690497440,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF",
+          "filename": "Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+          "sizeBytes": 18556686752,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF",
+          "filename": "Qwen3-30B-A3B-Instruct-2507-Q8_0.gguf",
+          "sizeBytes": 32483932576,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-3-27b-it",
+      "name": "Gemma 3 27B IT",
+      "provider": "Google / Unsloth",
+      "paramsLabel": "27B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1357.8,
+      "codingScore": 1322.2,
+      "reasoningScore": 1340.5,
+      "sourceNote": "LMArena Text Arena Elo (Overall #218, Coding #258, Hard Prompts #236, 2026-12-24). GGUF verified from unsloth/gemma-3-27b-it-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/gemma-3-27b-it-GGUF",
+          "filename": "gemma-3-27b-it-UD-Q4_K_XL.gguf",
+          "sizeBytes": 16826326752,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3-27b-it-GGUF",
+          "filename": "gemma-3-27b-it-Q4_K_M.gguf",
+          "sizeBytes": 16546688736,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3-27b-it-GGUF",
+          "filename": "gemma-3-27b-it-Q8_0.gguf",
+          "sizeBytes": 28707972192,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-4.7-flash",
+      "name": "GLM-4.7-Flash",
+      "provider": "Zhipu AI / Unsloth",
+      "paramsLabel": "30B-A3B",
+      "isOpenWeight": true,
+      "isMoe": true,
+      "isNew": true,
+      "overallScore": 1350.7,
+      "codingScore": 1381.8,
+      "reasoningScore": 1355.7,
+      "sourceNote": "LMArena Text Arena Elo (Overall #226, Coding #208, Hard Prompts #224, 2026-12-24). GGUF verified from unsloth/GLM-4.7-Flash-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/GLM-4.7-Flash-GGUF",
+          "filename": "GLM-4.7-Flash-UD-Q4_K_XL.gguf",
+          "sizeBytes": 17520169312,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/GLM-4.7-Flash-GGUF",
+          "filename": "GLM-4.7-Flash-Q4_K_M.gguf",
+          "sizeBytes": 18312339808,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/GLM-4.7-Flash-GGUF",
+          "filename": "GLM-4.7-Flash-MXFP4_MOE.gguf",
+          "sizeBytes": 16968499296,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/GLM-4.7-Flash-GGUF",
+          "filename": "GLM-4.7-Flash-Q8_0.gguf",
+          "sizeBytes": 31842799968,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3-nano-30b-a3b",
+      "name": "NVIDIA-Nemotron-3-Nano-30B-A3B (BF16)",
+      "provider": "NVIDIA / Unsloth",
+      "paramsLabel": "30B-A3B",
+      "isOpenWeight": true,
+      "isMoe": true,
+      "isNew": true,
+      "overallScore": 1348.2,
+      "codingScore": 1378.6,
+      "reasoningScore": 1348,
+      "sourceNote": "LMArena Text Arena Elo (Overall #228, Coding #215, Hard Prompts #232, 2026-12-24). GGUF verified from unsloth/Nemotron-3-Nano-30B-A3B-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/Nemotron-3-Nano-30B-A3B-GGUF",
+          "filename": "Nemotron-3-Nano-30B-A3B-UD-Q4_K_XL.gguf",
+          "sizeBytes": 22833947424,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Nemotron-3-Nano-30B-A3B-GGUF",
+          "filename": "Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf",
+          "sizeBytes": 24574373664,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Nemotron-3-Nano-30B-A3B-GGUF",
+          "filename": "Nemotron-3-Nano-30B-A3B-Q8_0.gguf",
+          "sizeBytes": 33585495840,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-32b",
+      "name": "Qwen3-32B",
+      "provider": "Alibaba / Unsloth",
+      "paramsLabel": "32B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1340.1,
+      "codingScore": 1357.5,
+      "reasoningScore": 1334.3,
+      "sourceNote": "LMArena Text Arena Elo (Overall #232, Coding #241, Hard Prompts #242, 2026-12-24). GGUF verified from unsloth/Qwen3-32B-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/Qwen3-32B-GGUF",
+          "filename": "Qwen3-32B-UD-Q4_K_XL.gguf",
+          "sizeBytes": 20021713568,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3-32B-GGUF",
+          "filename": "Qwen3-32B-Q4_K_M.gguf",
+          "sizeBytes": 19762150048,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Qwen3-32B-GGUF",
+          "filename": "Qwen3-32B-Q8_0.gguf",
+          "sizeBytes": 34817719968,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-small-3.2-24b",
+      "name": "Mistral Small 3.2 (2506)",
+      "provider": "Mistral / Unsloth",
+      "paramsLabel": "24B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1338.4,
+      "codingScore": 1362.6,
+      "reasoningScore": 1335.3,
+      "sourceNote": "LMArena Text Arena Elo (Overall #238, Coding #234, Hard Prompts #240, 2026-12-24). GGUF verified from unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+          "filename": "Mistral-Small-3.2-24B-Instruct-2506-UD-Q4_K_XL.gguf",
+          "sizeBytes": 14548880928,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+          "filename": "Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf",
+          "sizeBytes": 14333922848,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+          "filename": "Mistral-Small-3.2-24B-Instruct-2506-Q8_0.gguf",
+          "sizeBytes": 25054793248,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-3-12b-it",
+      "name": "Gemma 3 12B IT",
+      "provider": "Google / Unsloth",
+      "paramsLabel": "12B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1334.2,
+      "codingScore": 1281.1,
+      "reasoningScore": 1309.2,
+      "sourceNote": "LMArena Text Arena Elo (Overall #241, Coding #293, Hard Prompts #260, 2026-12-24). GGUF verified from unsloth/gemma-3-12b-it-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/gemma-3-12b-it-GGUF",
+          "filename": "gemma-3-12b-it-UD-Q4_K_XL.gguf",
+          "sizeBytes": 7432229216,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3-12b-it-GGUF",
+          "filename": "gemma-3-12b-it-Q4_K_M.gguf",
+          "sizeBytes": 7300778336,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3-12b-it-GGUF",
+          "filename": "gemma-3-12b-it-Q8_0.gguf",
+          "sizeBytes": 12510212576,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "granite-4.2-8b",
+      "name": "Granite 4.2 8B",
+      "provider": "IBM",
+      "paramsLabel": "8B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1319.7,
+      "codingScore": 1377.9,
+      "reasoningScore": 1327.9,
+      "sourceNote": "LMArena Text Arena Elo (Overall #254, Coding #217, Hard Prompts #248, 2026-12-24). GGUF verified from ibm-granite/granite-4.2-8b-GGUF.",
+      "variants": [
+        {
+          "repoId": "ibm-granite/granite-4.2-8b-GGUF",
+          "filename": "granite-4.2-8b-Q4_K_M.gguf",
+          "sizeBytes": 5347917952,
+          "shardCount": 1
+        },
+        {
+          "repoId": "ibm-granite/granite-4.2-8b-GGUF",
+          "filename": "granite-4.2-8b-Q8_0.gguf",
+          "sizeBytes": 9345613952,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-3n-e4b-it",
+      "name": "Gemma 3n E4B IT",
+      "provider": "Google / Unsloth",
+      "paramsLabel": "E4B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1305.6,
+      "codingScore": 1268.4,
+      "reasoningScore": 1283.7,
+      "sourceNote": "LMArena Text Arena Elo (Overall #264, Coding #301, Hard Prompts #277, 2026-12-24). GGUF verified from unsloth/gemma-3n-E4B-it-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/gemma-3n-E4B-it-GGUF",
+          "filename": "gemma-3n-E4B-it-UD-Q4_K_XL.gguf",
+          "sizeBytes": 5385042048,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3n-E4B-it-GGUF",
+          "filename": "gemma-3n-E4B-it-Q4_K_M.gguf",
+          "sizeBytes": 4539054208,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3n-E4B-it-GGUF",
+          "filename": "gemma-3n-E4B-it-Q8_0.gguf",
+          "sizeBytes": 7353292928,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "granite-4.2-3b",
+      "name": "Granite 4.2 3B",
+      "provider": "IBM",
+      "paramsLabel": "3B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": true,
+      "overallScore": 1293.8,
+      "codingScore": 1360.3,
+      "reasoningScore": 1305.9,
+      "sourceNote": "LMArena Text Arena Elo (Overall #273, Coding #238, Hard Prompts #262, 2026-12-24). GGUF verified from ibm-granite/granite-4.2-3b-GGUF.",
+      "variants": [
+        {
+          "repoId": "ibm-granite/granite-4.2-3b-GGUF",
+          "filename": "granite-4.2-3b-Q4_K_M.gguf",
+          "sizeBytes": 2244011552,
+          "shardCount": 1
+        },
+        {
+          "repoId": "ibm-granite/granite-4.2-3b-GGUF",
+          "filename": "granite-4.2-3b-Q8_0.gguf",
+          "sizeBytes": 3892651552,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-3-4b-it",
+      "name": "Gemma 3 4B IT",
+      "provider": "Google / Unsloth",
+      "paramsLabel": "4B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1290.8,
+      "codingScore": 1230.1,
+      "reasoningScore": 1252.5,
+      "sourceNote": "LMArena Text Arena Elo (Overall #275, Coding #320, Hard Prompts #304, 2026-12-24). GGUF verified from unsloth/gemma-3-4b-it-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/gemma-3-4b-it-GGUF",
+          "filename": "gemma-3-4b-it-UD-Q4_K_XL.gguf",
+          "sizeBytes": 2544288896,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3-4b-it-GGUF",
+          "filename": "gemma-3-4b-it-Q4_K_M.gguf",
+          "sizeBytes": 2489894016,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gemma-3-4b-it-GGUF",
+          "filename": "gemma-3-4b-it-Q8_0.gguf",
+          "sizeBytes": 4130402176,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "gpt-oss-20b",
+      "name": "gpt-oss-20b",
+      "provider": "OpenAI / Unsloth",
+      "paramsLabel": "20B-A3.6B",
+      "isOpenWeight": true,
+      "isMoe": true,
+      "isNew": false,
+      "overallScore": 1287.7,
+      "codingScore": 1306.6,
+      "reasoningScore": 1274.1,
+      "sourceNote": "LMArena Text Arena Elo (Overall #279, Coding #273, Hard Prompts #282, 2026-12-24). GGUF verified from unsloth/gpt-oss-20b-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/gpt-oss-20b-GGUF",
+          "filename": "gpt-oss-20b-UD-Q4_K_XL.gguf",
+          "sizeBytes": 11872347328,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gpt-oss-20b-GGUF",
+          "filename": "gpt-oss-20b-Q4_K_M.gguf",
+          "sizeBytes": 11624759488,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/gpt-oss-20b-GGUF",
+          "filename": "gpt-oss-20b-Q8_0.gguf",
+          "sizeBytes": 12109567168,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.3-70b-instruct",
+      "name": "Llama 3.3 70B Instruct",
+      "provider": "Meta / Bartowski",
+      "paramsLabel": "70B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1274.3,
+      "codingScore": 1268,
+      "reasoningScore": 1257,
+      "sourceNote": "LMArena Text Arena Elo (Overall #296, Coding #303, Hard Prompts #298, 2026-12-24). GGUF verified from bartowski/Llama-3.3-70B-Instruct-GGUF.",
+      "variants": [
+        {
+          "repoId": "bartowski/Llama-3.3-70B-Instruct-GGUF",
+          "filename": "Llama-3.3-70B-Instruct-Q4_K_M.gguf",
+          "sizeBytes": 42520398816,
+          "shardCount": 1
+        },
+        {
+          "repoId": "bartowski/Llama-3.3-70B-Instruct-GGUF",
+          "filename": "Llama-3.3-70B-Instruct-Q8_0/Llama-3.3-70B-Instruct-Q8_0-00001-of-00002.gguf",
+          "sizeBytes": 74975055008,
+          "shardCount": 2
+        }
+      ]
+    },
+    {
+      "id": "qwen2.5-coder-32b",
+      "name": "Qwen2.5-Coder-32B-Instruct",
+      "provider": "Alibaba / Bartowski",
+      "paramsLabel": "32B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1230.1,
+      "codingScore": 1275.5,
+      "reasoningScore": 1251.2,
+      "sourceNote": "LMArena Text Arena Elo (Overall #321, Coding #295, Hard Prompts #305, 2026-12-24). GGUF verified from bartowski/Qwen2.5-Coder-32B-Instruct-GGUF.",
+      "variants": [
+        {
+          "repoId": "bartowski/Qwen2.5-Coder-32B-Instruct-GGUF",
+          "filename": "Qwen2.5-Coder-32B-Instruct-Q4_K_M.gguf",
+          "sizeBytes": 19851336672,
+          "shardCount": 1
+        },
+        {
+          "repoId": "bartowski/Qwen2.5-Coder-32B-Instruct-GGUF",
+          "filename": "Qwen2.5-Coder-32B-Instruct-Q8_0.gguf",
+          "sizeBytes": 34820885184,
+          "shardCount": 1
+        }
+      ]
+    },
+    {
+      "id": "phi-4",
+      "name": "Phi-4",
+      "provider": "Microsoft / Unsloth",
+      "paramsLabel": "14B",
+      "isOpenWeight": true,
+      "isMoe": false,
+      "isNew": false,
+      "overallScore": 1216.7,
+      "codingScore": 1231.2,
+      "reasoningScore": 1219.5,
+      "sourceNote": "LMArena Text Arena Elo (Overall #334, Coding #318, Hard Prompts #320, 2026-12-24). GGUF verified from unsloth/phi-4-GGUF.",
+      "variants": [
+        {
+          "repoId": "unsloth/phi-4-GGUF",
+          "filename": "phi-4-Q4_K_M.gguf",
+          "sizeBytes": 8890306112,
+          "shardCount": 1
+        },
+        {
+          "repoId": "unsloth/phi-4-GGUF",
+          "filename": "phi-4-Q8_0.gguf",
+          "sizeBytes": 15580507712,
+          "shardCount": 1
+        }
+      ]
+    }
+  ],
+  "image": [
+    {
+      "id": "gpt-image-2.5-sunburst",
+      "name": "GPT-Image-2.5 Sunburst",
+      "provider": "OpenAI",
+      "isOpenWeight": false,
+      "isNew": true,
+      "overallScore": 1473.5,
+      "t2iScore": 1428.5,
+      "editScore": 1518.4,
+      "sourceNote": "LMArena Image Elo (T2I #1 (2026-12-16), Edit #1 (2026-12-16)). Closed-source cloud baseline.",
+      "catalogId": null,
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 0,
+      "role": "edit"
+    },
+    {
+      "id": "mai-image-2.7",
+      "name": "MAI-Image-2.7",
+      "provider": "Microsoft AI",
+      "isOpenWeight": false,
+      "isNew": true,
+      "overallScore": 1426.4,
+      "t2iScore": 1377.5,
+      "editScore": 1475.2,
+      "sourceNote": "LMArena Image Elo (T2I #5 (2026-12-16), Edit #4 (2026-12-16)). Closed-source cloud baseline.",
+      "catalogId": null,
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 0,
+      "role": "edit"
+    },
+    {
+      "id": "muse-image-2",
+      "name": "Muse Image 2",
+      "provider": "Meta",
+      "isOpenWeight": false,
+      "isNew": true,
+      "overallScore": 1413.3,
+      "t2iScore": 1367.5,
+      "editScore": 1459.1,
+      "sourceNote": "LMArena Image Elo (T2I #7 (2026-12-16), Edit #7 (2026-12-16)). Closed-source cloud baseline.",
+      "catalogId": null,
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 0,
+      "role": "edit"
+    },
+    {
+      "id": "krea-3-ultra",
+      "name": "Krea 3 Ultra",
+      "provider": "Krea",
+      "isOpenWeight": false,
+      "isNew": true,
+      "overallScore": 1410.7,
+      "t2iScore": null,
+      "editScore": 1410.7,
+      "sourceNote": "LMArena Image Elo (Edit #14 (2026-12-16)). Closed-source cloud baseline.",
+      "catalogId": null,
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 0,
+      "role": "edit"
+    },
+    {
+      "id": "gemini-nano-banana-3",
+      "name": "Gemini Nano Banana 3",
+      "provider": "Google",
+      "isOpenWeight": false,
+      "isNew": true,
+      "overallScore": 1405.7,
+      "t2iScore": 1340.9,
+      "editScore": 1470.5,
+      "sourceNote": "LMArena Image Elo (T2I #8 (2026-12-16), Edit #5 (2026-12-16)). Closed-source cloud baseline.",
+      "catalogId": null,
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 0,
+      "role": "edit"
+    },
+    {
+      "id": "grok-imagine-image-2.0",
+      "name": "Grok Imagine Image 2.0",
+      "provider": "xAI",
+      "isOpenWeight": false,
+      "isNew": true,
+      "overallScore": 1378.1,
+      "t2iScore": 1317.8,
+      "editScore": 1438.4,
+      "sourceNote": "LMArena Image Elo (T2I #10 (2026-12-16), Edit #9 (2026-12-16)). Closed-source cloud baseline.",
+      "catalogId": null,
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 0,
+      "role": "edit"
+    },
+    {
+      "id": "qwen-image-edit-q4",
+      "name": "Qwen-Image-Edit",
+      "provider": "Alibaba / QuantStack",
+      "isOpenWeight": true,
+      "isNew": true,
+      "overallScore": 1241,
+      "t2iScore": null,
+      "editScore": 1241,
+      "sourceNote": "LMArena Image Elo (Edit #45 (2026-12-16)). Ready in OpenLoom Studio catalog.",
+      "catalogId": "qwen-image-edit-q4",
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 20011024384,
+      "role": "edit"
+    },
+    {
+      "id": "z-image-turbo-q4",
+      "name": "Z-Image-Turbo",
+      "provider": "Alibaba / jayn7",
+      "isOpenWeight": true,
+      "isNew": true,
+      "overallScore": 1081.5,
+      "t2iScore": 1081.5,
+      "editScore": null,
+      "sourceNote": "LMArena Image Elo (T2I #67 (2026-12-16)). Ready in OpenLoom Studio catalog.",
+      "catalogId": "z-image-turbo-q4",
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 7376732160,
+      "role": "t2i"
+    },
+    {
+      "id": "qwen-image-q4",
+      "name": "Qwen-Image",
+      "provider": "Alibaba / city96",
+      "isOpenWeight": true,
+      "isNew": true,
+      "overallScore": 1056.9,
+      "t2iScore": 1056.9,
+      "editScore": null,
+      "sourceNote": "LMArena Image Elo (T2I #73 (2026-12-16)). Ready in OpenLoom Studio catalog.",
+      "catalogId": "qwen-image-q4",
+      "repoId": null,
+      "filename": null,
+      "sizeBytes": 18595446784,
+      "role": "t2i"
+    }
+  ]
+}

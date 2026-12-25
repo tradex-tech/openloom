@@ -709,5 +709,45 @@
       "promptEnhanced": "Prompt enhanced using local LLM.",
       "noImageModelInstalled": "No image generation model installed yet. Open Models -> Image & Edit Models to download or scan one."
     }
+  },
+  "rankings": {
+    "llmTitle": "Best LLMs for Your PC",
+    "imageTitle": "Best Image & Edit Models for Your PC",
+    "scope": {
+      "fast_smooth": "Fast / Smooth",
+      "include_slow": "Include Slow",
+      "all": "All Models"
+    },
+    "llmSort": {
+      "overall": "Overall",
+      "coding": "Coding",
+      "reasoning": "Reasoning",
+      "lightweight": "Lightweight"
+    },
+    "imageSort": {
+      "overall": "Overall",
+      "t2i": "Text-to-Image",
+      "edit": "Edit"
+    },
+    "showClosed": "Show closed-source baselines",
+    "closedBadge": "Baseline",
+    "cloudOnly": "Cloud only",
+    "newBadge": "NEW",
+    "colOverall": "Overall",
+    "colCoding": "Coding",
+    "colReasoning": "Reasoning",
+    "colT2i": "T2I",
+    "colEdit": "Edit",
+    "colRecommendedQuant": "Recommended Quant",
+    "emptyScope": "No models match this hardware tier. Switch to Include Slow to see more options.",
+    "sourcesLabel": "Reference sources",
+    "updatedAt": "Updated {{date}}",
+    "refreshBtn": "Refresh",
+    "backToBoard": "Back to rankings",
+    "scoreHelp": {
+      "title": "LMArena Arena Score (Elo)",
+      "llmBody": "Synced directly from the official LMArena dataset (Text Arena Elo, higher is better). Overall uses overall, Coding uses coding, and Reasoning uses hard_prompts. A dash means the model is unranked in that sub-arena.",
+      "imageBody": "Synced directly from the official LMArena dataset (Text-to-Image and Image Edit Arena Elo, higher is better). Overall averages both arenas when available. A dash means the model is unranked in that sub-arena."
+    }
   }
 }

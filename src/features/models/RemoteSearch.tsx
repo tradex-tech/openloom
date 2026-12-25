@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronUp, Download, Eye, Search, Star } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, Eye, Search, Star, X } from "lucide-react";
 import { Badge } from "@/core/components/Badge";
 import { Button } from "@/core/components/Button";
 import { Card } from "@/core/components/Card";
@@ -10,24 +10,16 @@ import { formatGiB, ratingBadgeClass } from "@/core/components/format";
 import { isAppErrorPayload, tauriClient } from "@/core/ipc/tauriClient";
 import type { MirrorId, RemoteModelResult } from "@/core/types/ipc";
 import { useAppStore } from "@/features/settings/useAppStore";
+import { LlmRankingsBoard } from "./ModelRankingsBoard";
 import { basenameOf, formatDownloads, groupRemoteResultsByRepo } from "./groupResults";
 
 interface RemoteSearchProps {
   onPreview: (item: RemoteModelResult) => void;
   onDownload: (item: RemoteModelResult) => void;
+  onLaunchModel?: (modelId: string) => void;
 }
 
-const SCENARIO_QUERIES: ReadonlyArray<{
-  key: "chat" | "code" | "reasoning" | "light";
-  query: string;
-}> = [
-  { key: "chat", query: "Qwen3 8B GGUF" },
-  { key: "code", query: "Qwen Coder GGUF" },
-  { key: "reasoning", query: "DeepSeek R1 GGUF" },
-  { key: "light", query: "Gemma 3 4B GGUF" },
-];
-
-export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
+export function RemoteSearch({ onPreview, onDownload, onLaunchModel }: RemoteSearchProps) {
   const { t } = useTranslation();
   const defaultMirror = useAppStore((s) => s.defaultMirror);
 
@@ -218,49 +210,53 @@ export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
           </Button>
         </div>
 
-        {/* Scenario quick-search chips */}
-        <div className="flex flex-wrap items-center gap-2">
-          {SCENARIO_QUERIES.map((sc) => (
+        {/* Search-only fit filters (hidden while viewing Rankings Board to keep top card single-row) */}
+        {hasSearched && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-[var(--text-secondary)]">
+            <div className="flex flex-wrap gap-5">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onlyFitting}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setOnlyFitting(checked);
+                    if (lastQuery) void runSearch({ query: lastQuery, onlyFitting: checked });
+                  }}
+                  className="accent-[var(--accent)]"
+                />
+                <span>{t("models.onlyFitting")}</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={hideDegraded}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHideDegraded(checked);
+                    if (lastQuery) void runSearch({ query: lastQuery, hideDegraded: checked });
+                  }}
+                  className="accent-[var(--accent)]"
+                />
+                <span>{t("models.hideDegraded")}</span>
+              </label>
+            </div>
             <button
-              key={sc.key}
               type="button"
-              onClick={() => void runSearch({ query: sc.query })}
-              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+              onClick={() => {
+                setHasSearched(false);
+                setQuery("");
+                setLastQuery("");
+                setResults([]);
+                setError(null);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              {t(`models.scenarios.${sc.key}`)}
+              <X className="h-3 w-3" />
+              {t("rankings.backToBoard")}
             </button>
-          ))}
-        </div>
-
-        {/* Fit filters */}
-        <div className="flex flex-wrap gap-5 pt-1 text-xs text-[var(--text-secondary)]">
-          <label className="inline-flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={onlyFitting}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setOnlyFitting(checked);
-                if (lastQuery) void runSearch({ query: lastQuery, onlyFitting: checked });
-              }}
-              className="accent-[var(--accent)]"
-            />
-            <span>{t("models.onlyFitting")}</span>
-          </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={hideDegraded}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setHideDegraded(checked);
-                if (lastQuery) void runSearch({ query: lastQuery, hideDegraded: checked });
-              }}
-              className="accent-[var(--accent)]"
-            />
-            <span>{t("models.hideDegraded")}</span>
-          </label>
-        </div>
+          </div>
+        )}
 
         {error && (
           <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300">
@@ -270,17 +266,24 @@ export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
       </Card>
 
       <div className="space-y-3">
-        {!hasSearched || groups.length === 0 ? (
+        {!hasSearched ? (
+          <LlmRankingsBoard
+            mirror={mirror}
+            onPreview={onPreview}
+            onDownload={onDownload}
+            onLaunchModel={onLaunchModel}
+          />
+        ) : groups.length === 0 ? (
           <Card>
             <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
               <p className="text-sm text-[var(--text-muted)]">
                 {searching
                   ? t("models.searching")
-                  : hasSearched && onlyFitting
+                  : onlyFitting
                     ? t("models.noFittingOnlyHint")
                     : t("models.noRemoteResults")}
               </p>
-              {hasSearched && !searching && onlyFitting && (
+              {!searching && onlyFitting && (
                 <Button
                   size="sm"
                   variant="secondary"

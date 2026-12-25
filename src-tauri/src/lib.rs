@@ -199,6 +199,7 @@ pub fn run() {
             commands::hub::delete_model,
             commands::hub::scan_models,
             commands::hub::search_remote_models,
+            commands::hub::get_model_rankings,
             commands::hub::preflight_remote_gguf,
             commands::hub::list_downloads,
             commands::hub::start_download,

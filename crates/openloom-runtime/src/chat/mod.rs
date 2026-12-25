@@ -326,13 +326,13 @@ impl ChatService {
             .predicted_n
             .or((completion_tokens > 0).then_some(completion_tokens))
             .unwrap_or(((text_chars / 4).max(1)) as u32);
-        let prompt_tps = timings.prompt_per_second.unwrap_or_else(|| {
+        let prompt_tps = timings.prompt_per_second.unwrap_or(
             if final_prompt > 0 && ttft_ms > 0 {
                 final_prompt as f64 / (ttft_ms as f64 / 1000.0)
             } else {
                 0.0
-            }
-        });
+            },
+        );
         let decode_tps = timings.predicted_per_second.unwrap_or_else(|| {
             match (first_token_at, last_token_at) {
                 (Some(f), Some(l)) if l > f && final_completion > 1 => {

@@ -1,0 +1,42 @@
+name: Update Model Rankings
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync live LMArena scores and HuggingFace GGUF metadata
+        run: pnpm sync:rankings
+
+      - name: Commit if updated
+        run: |
+          if git diff --quiet data/rankings.json; then
+            echo "No changes to data/rankings.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/rankings.json
+          git commit -m "chore(rankings): sync live LMArena scores and HF GGUF metadata"
+          git push

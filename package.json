@@ -1,7 +1,7 @@
 {
   "name": "openloom",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "license": "Apache-2.0",
   "author": "Tradex CO., LTD. <service@tradex-tech.com>",
@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check:emoji": "node scripts/check-no-emoji.mjs",
+    "sync:rankings": "node scripts/sync-rankings.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -34,6 +35,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
