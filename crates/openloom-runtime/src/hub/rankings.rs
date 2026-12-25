@@ -46,7 +46,7 @@ fn is_cache_fresh(path: &PathBuf) -> bool {
 async fn fetch_remote_dataset() -> Option<String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(6))
-        .user_agent("OpenLoom/0.2.1")
+        .user_agent("OpenLoom/0.2.2")
         .build()
         .ok()?;
     let resp = client.get(REMOTE_RANKINGS_URL).send().await.ok()?;
@@ -88,12 +88,16 @@ fn match_installed_image(
     installed: &[StudioModelRecord],
 ) -> bool {
     let key = catalog_id.unwrap_or(item_id).to_ascii_lowercase();
-    let family_prefix = key.trim_end_matches("-q4").trim_end_matches("-fp16");
+    let family_prefix = key
+        .trim_end_matches("-q4")
+        .trim_end_matches("-fp16");
     installed.iter().any(|m| {
         let fam = m.family.to_ascii_lowercase();
         let disp = m.display_name.to_ascii_lowercase();
-        let path = m.primary_path.to_ascii_lowercase();
-        fam == family_prefix || disp.contains(family_prefix) || path.contains(family_prefix)
+        if fam.eq_ignore_ascii_case(family_prefix) || m.id.eq_ignore_ascii_case(&key) {
+            return true;
+        }
+        (fam == "default" || fam == "custom") && disp.contains(family_prefix)
     })
 }
 
@@ -420,7 +424,7 @@ mod tests {
         let closed_images: Vec<_> = snap.image.iter().filter(|i| !i.is_open_weight).collect();
         let open_images: Vec<_> = snap.image.iter().filter(|i| i.is_open_weight).collect();
         assert!(closed_images.len() >= 3, "expected >= 3 closed image baselines");
-        assert!(open_images.len() >= 3, "expected >= 3 open-weight image models");
+        assert!(open_images.len() >= 10, "expected >= 10 open-weight image models, got {}", open_images.len());
         for img in &open_images {
             assert!(img.fit.is_some(), "missing hardware fit for {}", img.name);
         }

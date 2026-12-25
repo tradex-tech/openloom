@@ -264,6 +264,12 @@
       "light": "轻量极速"
     },
     "downloadQueue": "下载队列",
+    "clearFinished": "清除已结束",
+    "removeRecord": "移除",
+    "downloadingPct": "下载中 {{pct}}%",
+    "viewInQueue": "查看队列",
+    "installedTitle": "已安装语言模型",
+    "engineDesc": "纯 C++ Vulkan / CUDA / CPU 语言模型推理引擎（零 Python）。",
     "noDownloads": "当前没有下载任务。",
     "pause": "暂停",
     "resume": "续传",
@@ -631,8 +637,11 @@
     "job": {
       "cancel": "中止",
       "cancelled": "任务已中止。",
+      "stepProgress": "步骤 {{current}} / {{total}}",
+      "elapsed": "已耗时 {{time}}",
       "phase": {
         "preparing": "准备中",
+        "loading_model": "加载模型权重",
         "downloading_runtime": "下载 ONNX Runtime",
         "downloading_directml": "下载 DirectML 加速模块",
         "downloading_runtime_cpu": "下载 CPU 备援核心",
@@ -640,12 +649,21 @@
         "downloading_upscaler": "下载 Real-ESRGAN",
         "downloading_sdcpp": "下载 stable-diffusion.cpp",
         "generating": "影像生成中",
+        "decoding_vae": "VAE 影像解码中",
         "extracting": "解压引擎",
         "running": "本机推理中",
         "batch_processing": "批量处理中",
         "done": "已完成"
       }
     },
+    "mode": {
+      "generate": "产新图",
+      "edit": "改这张图"
+    },
+    "backToCanvas": "返回创作画布",
+    "openInCanvas": "在画布打开",
+    "deleteAssetTitle": "删除图片",
+    "deleteAssetDesc": "将从素材库与硬盘永久删除此图片版本，无法恢复。",
     "models": {
       "domainLlm": "语言模型 (LLM)",
       "domainImage": "图像与编图模型",
@@ -691,9 +709,19 @@
       },
       "files": "个文件",
       "installedBadge": "已安装",
-      "downloadMore": "前往下载图像模型"
+      "downloadMore": "前往下载图像模型",
+      "downloadMoreShort": "下载更多模型...",
+      "noneInstalledAction": "前往下载生图模型"
     },
     "catalog": {
+      "qwenImage21": "开源文生图与指令改图双冠王，搭配 Qwen3-VL-8B 与新版 2.1 VAE，32GB 笔记本可顺跑。",
+      "qwenImageEdit2511": "新版 Qwen-Image-Edit 指令修图主力，可直接共用 Qwen2.5-VL 与 VAE 组件。",
+      "qwenImage2512": "新版 Qwen-Image 中文海报与文字排版主力，共用 Qwen2.5-VL 与 VAE 组件。",
+      "flux2Klein4b": "Apache 2.0 超轻量 4 步双能模型（生图＋改图），共用 Qwen3-4B，16GB 笔记本首选。",
+      "flux2Klein9b": "4 步极速 9B 双能模型，改图实力直逼旗舰，共用 FLUX.2 VAE。",
+      "flux2Dev": "BFL 新世代旗舰生图与改图模型（含 Mistral Small 3.2），建议 64GB 或大显存。",
+      "flux1KontextDev": "经典一致性多轮改图模型，可直接共用 FLUX.1 组件池。",
+      "flux1Dev": "社区生态最完整的经典 FLUX.1 主力文生图模型，共用 FLUX.1 组件池。",
       "flux1Schnell": "4 步极速高质量文生图，综合画质与构图表现均衡。",
       "qwenImage": "中文与海报排版生成强项，支持精准中英文字绘制。",
       "qwenImageEdit": "一句话指令修图与局部零走样改图主力模型（含 VL 视觉编码器）。",
@@ -744,6 +772,8 @@
     "updatedAt": "更新 {{date}}",
     "refreshBtn": "同步最新榜单",
     "backToBoard": "返回最强排行",
+    "classicBadge": "经典",
+    "classicUnrankedNote": "经典旧世代开箱套装（未参与 LMArena 评测，故无 Elo 分数），保留供需要负面提示词或旧生态风格使用。",
     "scoreHelp": {
       "title": "LMArena Arena Score (Elo)",
       "llmBody": "分数直接同步自 LMArena 官方数据集（Text Arena Elo，越高越强）。综合对应 overall、编程对应 coding、推理对应 hard_prompts。显示“—”表示该模型尚未在该子榜单获得评分。",

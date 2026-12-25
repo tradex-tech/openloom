@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -11,7 +11,7 @@ use openloom_core::{
     HardwareSnapshot, MirrorId, StudioCatalogComponent, StudioCatalogItem, StudioEngineKind,
     StudioModelRecord, StudioModelRole, StudioModelSource, StudioRemoteModelResult,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha1::{Digest, Sha1};
 use walkdir::WalkDir;
@@ -20,7 +20,7 @@ use crate::events::EventSink;
 use crate::hardware::current_timestamp_ms;
 use crate::hub::search::{build_repo_files_url, parse_search_repos_json};
 use crate::hub::{build_remote_file_url, encode_path_segment, mirror_base_url};
-use crate::studio::onnx_runtime::download_stream_to_file_accelerated;
+use crate::studio::onnx_runtime::download_stream_to_file_controllable;
 
 const GIB: u64 = 1024 * 1024 * 1024;
 const MIB: u64 = 1024 * 1024;
@@ -37,6 +37,282 @@ struct CatalogBlueprint {
 
 fn catalog_blueprints() -> Vec<CatalogBlueprint> {
     vec![
+        CatalogBlueprint {
+            id: "qwen-image-2.1-q4",
+            display_name: "Qwen-Image-2.1 (GGUF Q4_K)",
+            family: "qwen-image-2.1",
+            role: StudioModelRole::T2i,
+            description_key: "studio.catalog.qwenImage21",
+            quant_label: "Q4_K",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "leejet/Qwen-Image-2.1-GGUF".to_string(),
+                    remote_path: "qwen_image_2.1-Q4_K.gguf".to_string(),
+                    local_filename: "qwen_image_2.1-Q4_K.gguf".to_string(),
+                    size_bytes: 4_003 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm".to_string(),
+                    repo_id: "Qwen/Qwen3-VL-8B-Instruct-GGUF".to_string(),
+                    remote_path: "Qwen3VL-8B-Instruct-Q4_K_M.gguf".to_string(),
+                    local_filename: "Qwen3VL-8B-Instruct-Q4_K_M.gguf".to_string(),
+                    size_bytes: 4_795 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm_vision".to_string(),
+                    repo_id: "Qwen/Qwen3-VL-8B-Instruct-GGUF".to_string(),
+                    remote_path: "mmproj-Qwen3VL-8B-Instruct-F16.gguf".to_string(),
+                    local_filename: "mmproj-Qwen3VL-8B-Instruct-F16.gguf".to_string(),
+                    size_bytes: 1_105 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "Comfy-Org/Qwen-Image-2.1".to_string(),
+                    remote_path: "vae/qwen_image_2.1_vae_bf16.safetensors".to_string(),
+                    local_filename: "qwen_image_2.1_vae_bf16.safetensors".to_string(),
+                    size_bytes: 644 * MIB,
+                },
+            ],
+        },
+        CatalogBlueprint {
+            id: "qwen-image-edit-2511-q4",
+            display_name: "Qwen-Image-Edit 2511 (GGUF Q4_K_M)",
+            family: "qwen-image-edit-2511",
+            role: StudioModelRole::Edit,
+            description_key: "studio.catalog.qwenImageEdit2511",
+            quant_label: "Q4_K_M",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "unsloth/Qwen-Image-Edit-2511-GGUF".to_string(),
+                    remote_path: "qwen-image-edit-2511-Q4_K_M.gguf".to_string(),
+                    local_filename: "qwen-image-edit-2511-Q4_K_M.gguf".to_string(),
+                    size_bytes: 12_248 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm".to_string(),
+                    repo_id: "unsloth/Qwen2.5-VL-7B-Instruct-GGUF".to_string(),
+                    remote_path: "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf".to_string(),
+                    local_filename: "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf".to_string(),
+                    size_bytes: 4_680 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm_vision".to_string(),
+                    repo_id: "unsloth/Qwen2.5-VL-7B-Instruct-GGUF".to_string(),
+                    remote_path: "mmproj-F16.gguf".to_string(),
+                    local_filename: "mmproj-F16.gguf".to_string(),
+                    size_bytes: 1_350 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "Comfy-Org/Qwen-Image_ComfyUI".to_string(),
+                    remote_path: "split_files/vae/qwen_image_vae.safetensors".to_string(),
+                    local_filename: "qwen_image_vae.safetensors".to_string(),
+                    size_bytes: 254 * MIB,
+                },
+            ],
+        },
+        CatalogBlueprint {
+            id: "qwen-image-2512-q4",
+            display_name: "Qwen-Image 2512 (GGUF Q4_K_M)",
+            family: "qwen-image-2512",
+            role: StudioModelRole::T2i,
+            description_key: "studio.catalog.qwenImage2512",
+            quant_label: "Q4_K_M",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "unsloth/Qwen-Image-2512-GGUF".to_string(),
+                    remote_path: "qwen-image-2512-Q4_K_M.gguf".to_string(),
+                    local_filename: "qwen-image-2512-Q4_K_M.gguf".to_string(),
+                    size_bytes: 12_683 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm".to_string(),
+                    repo_id: "unsloth/Qwen2.5-VL-7B-Instruct-GGUF".to_string(),
+                    remote_path: "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf".to_string(),
+                    local_filename: "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf".to_string(),
+                    size_bytes: 4_680 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "Comfy-Org/Qwen-Image_ComfyUI".to_string(),
+                    remote_path: "split_files/vae/qwen_image_vae.safetensors".to_string(),
+                    local_filename: "qwen_image_vae.safetensors".to_string(),
+                    size_bytes: 254 * MIB,
+                },
+            ],
+        },
+        CatalogBlueprint {
+            id: "flux2-klein-4b-q4",
+            display_name: "FLUX.2 [klein] 4B (GGUF Q4_K_M)",
+            family: "flux2-klein-4b",
+            role: StudioModelRole::T2i,
+            description_key: "studio.catalog.flux2Klein4b",
+            quant_label: "Q4_K_M",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "unsloth/FLUX.2-klein-4B-GGUF".to_string(),
+                    remote_path: "flux-2-klein-4b-Q4_K_M.gguf".to_string(),
+                    local_filename: "flux-2-klein-4b-Q4_K_M.gguf".to_string(),
+                    size_bytes: 2_484 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm".to_string(),
+                    repo_id: "Qwen/Qwen3-4B-GGUF".to_string(),
+                    remote_path: "Qwen3-4B-Q4_K_M.gguf".to_string(),
+                    local_filename: "Qwen3-4B-Q4_K_M.gguf".to_string(),
+                    size_bytes: 2_382 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "Comfy-Org/flux2-klein-4B".to_string(),
+                    remote_path: "split_files/vae/flux2-vae.safetensors".to_string(),
+                    local_filename: "flux2-vae.safetensors".to_string(),
+                    size_bytes: 321 * MIB,
+                },
+            ],
+        },
+        CatalogBlueprint {
+            id: "flux2-klein-9b-q4",
+            display_name: "FLUX.2 [klein] 9B (GGUF Q4_K_M)",
+            family: "flux2-klein-9b",
+            role: StudioModelRole::T2i,
+            description_key: "studio.catalog.flux2Klein9b",
+            quant_label: "Q4_K_M",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "unsloth/FLUX.2-klein-9B-GGUF".to_string(),
+                    remote_path: "flux-2-klein-9b-Q4_K_M.gguf".to_string(),
+                    local_filename: "flux-2-klein-9b-Q4_K_M.gguf".to_string(),
+                    size_bytes: 5_411 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm".to_string(),
+                    repo_id: "unsloth/Qwen3-8B-GGUF".to_string(),
+                    remote_path: "Qwen3-8B-Q4_K_M.gguf".to_string(),
+                    local_filename: "Qwen3-8B-Q4_K_M.gguf".to_string(),
+                    size_bytes: 4_795 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "Comfy-Org/flux2-klein-4B".to_string(),
+                    remote_path: "split_files/vae/flux2-vae.safetensors".to_string(),
+                    local_filename: "flux2-vae.safetensors".to_string(),
+                    size_bytes: 321 * MIB,
+                },
+            ],
+        },
+        CatalogBlueprint {
+            id: "flux2-dev-q4",
+            display_name: "FLUX.2 [dev] (GGUF Q4_K_S)",
+            family: "flux2-dev",
+            role: StudioModelRole::T2i,
+            description_key: "studio.catalog.flux2Dev",
+            quant_label: "Q4_K_S",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "unsloth/FLUX.2-dev-GGUF".to_string(),
+                    remote_path: "flux2-dev-Q4_K_S.gguf".to_string(),
+                    local_filename: "flux2-dev-Q4_K_S.gguf".to_string(),
+                    size_bytes: 18_873 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "llm".to_string(),
+                    repo_id: "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF".to_string(),
+                    remote_path: "Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf".to_string(),
+                    local_filename: "Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf".to_string(),
+                    size_bytes: 13_670 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "Comfy-Org/flux2-dev".to_string(),
+                    remote_path: "split_files/vae/flux2-vae.safetensors".to_string(),
+                    local_filename: "flux2-vae.safetensors".to_string(),
+                    size_bytes: 321 * MIB,
+                },
+            ],
+        },
+        CatalogBlueprint {
+            id: "flux1-kontext-dev-q4",
+            display_name: "FLUX.1 Kontext [dev] (GGUF Q4_K_S)",
+            family: "flux1-kontext-dev",
+            role: StudioModelRole::Edit,
+            description_key: "studio.catalog.flux1KontextDev",
+            quant_label: "Q4_K_S",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "QuantStack/FLUX.1-Kontext-dev-GGUF".to_string(),
+                    remote_path: "flux1-kontext-dev-Q4_K_S.gguf".to_string(),
+                    local_filename: "flux1-kontext-dev-Q4_K_S.gguf".to_string(),
+                    size_bytes: 6_482 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "second-state/FLUX.1-schnell-GGUF".to_string(),
+                    remote_path: "ae.safetensors".to_string(),
+                    local_filename: "ae.safetensors".to_string(),
+                    size_bytes: 335 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "clip_l".to_string(),
+                    repo_id: "comfyanonymous/flux_text_encoders".to_string(),
+                    remote_path: "clip_l.safetensors".to_string(),
+                    local_filename: "clip_l.safetensors".to_string(),
+                    size_bytes: 246 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "t5xxl".to_string(),
+                    repo_id: "comfyanonymous/flux_text_encoders".to_string(),
+                    remote_path: "t5xxl_fp8_e4m3fn.safetensors".to_string(),
+                    local_filename: "t5xxl_fp8_e4m3fn.safetensors".to_string(),
+                    size_bytes: 4_890 * MIB,
+                },
+            ],
+        },
+        CatalogBlueprint {
+            id: "flux1-dev-q4",
+            display_name: "FLUX.1 [dev] (GGUF Q4_K_S)",
+            family: "flux1-dev",
+            role: StudioModelRole::T2i,
+            description_key: "studio.catalog.flux1Dev",
+            quant_label: "Q4_K_S",
+            components: vec![
+                StudioCatalogComponent {
+                    role: "diffusion".to_string(),
+                    repo_id: "city96/FLUX.1-dev-gguf".to_string(),
+                    remote_path: "flux1-dev-Q4_K_S.gguf".to_string(),
+                    local_filename: "flux1-dev-Q4_K_S.gguf".to_string(),
+                    size_bytes: 6_491 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "vae".to_string(),
+                    repo_id: "second-state/FLUX.1-schnell-GGUF".to_string(),
+                    remote_path: "ae.safetensors".to_string(),
+                    local_filename: "ae.safetensors".to_string(),
+                    size_bytes: 335 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "clip_l".to_string(),
+                    repo_id: "comfyanonymous/flux_text_encoders".to_string(),
+                    remote_path: "clip_l.safetensors".to_string(),
+                    local_filename: "clip_l.safetensors".to_string(),
+                    size_bytes: 246 * MIB,
+                },
+                StudioCatalogComponent {
+                    role: "t5xxl".to_string(),
+                    repo_id: "comfyanonymous/flux_text_encoders".to_string(),
+                    remote_path: "t5xxl_fp8_e4m3fn.safetensors".to_string(),
+                    local_filename: "t5xxl_fp8_e4m3fn.safetensors".to_string(),
+                    size_bytes: 4_890 * MIB,
+                },
+            ],
+        },
         CatalogBlueprint {
             id: "flux1-schnell-q4",
             display_name: "FLUX.1-schnell (GGUF Q4_K_S)",
@@ -250,10 +526,462 @@ pub fn shared_companions_dir(managed_models_dir: &Path) -> PathBuf {
     managed_models_dir.join("studio").join("shared")
 }
 
+/// Returns the `.part` and `.part.meta.json` paths matching `onnx_runtime.rs`.
+pub fn studio_part_paths(dest: &Path) -> (PathBuf, PathBuf) {
+    let part = dest.with_extension(format!(
+        "{}.part",
+        dest.extension().and_then(|s| s.to_str()).unwrap_or("bin")
+    ));
+    let sidecar = PathBuf::from(format!("{}.meta.json", part.display()));
+    (part, sidecar)
+}
+
+/// Returns companion filenames required by a catalog blueprint (empty if unknown).
+pub fn catalog_companion_filenames(catalog_id: &str) -> Vec<String> {
+    catalog_blueprints()
+        .into_iter()
+        .find(|b| b.id == catalog_id)
+        .map(|bp| {
+            bp.components
+                .into_iter()
+                .filter(|c| c.role != "diffusion" && c.role != "checkpoint")
+                .map(|c| c.local_filename)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Returns companion filenames required by a remote Studio model file.
+pub fn remote_companion_filenames(repo_id: &str, filename: &str) -> Vec<String> {
+    let basename = filename.rsplit(['/', '\\']).next().unwrap_or(filename);
+    let profile = match_studio_model_profile(&format!("{repo_id}/{basename}"));
+    if profile.family.to_ascii_lowercase().contains("sdxl") {
+        return Vec::new();
+    }
+    shared_companions_for_family(&profile.family)
+        .into_iter()
+        .map(|c| c.local_filename)
+        .collect()
+}
+
+fn cleanup_studio_targets(
+    primary_dest: &Path,
+    companion_dir: &Path,
+    companion_filenames: &[String],
+    installed_models: &[StudioModelRecord],
+    other_active_filenames: &HashSet<String>,
+) {
+    // Clean primary temp files and primary incomplete file if not installed.
+    let (p_part, p_sc) = studio_part_paths(primary_dest);
+    let _ = fs::remove_file(&p_part);
+    let _ = fs::remove_file(&p_sc);
+    let primary_str = primary_dest.to_string_lossy().to_ascii_lowercase();
+    let primary_installed = installed_models
+        .iter()
+        .any(|m| m.primary_path.to_ascii_lowercase() == primary_str);
+    if !primary_installed {
+        let _ = fs::remove_file(primary_dest);
+        if let Some(parent) = primary_dest.parent() {
+            let _ = fs::remove_dir(parent); // succeeds only when directory is empty
+        }
+    }
+
+    // Clean shared companion temp files, and delete downloaded shared companions
+    // if neither any installed model nor any other active/paused download needs them.
+    for cname in companion_filenames {
+        let c_dest = companion_dir.join(cname);
+        let (c_part, c_sc) = studio_part_paths(&c_dest);
+        let _ = fs::remove_file(&c_part);
+        let _ = fs::remove_file(&c_sc);
+        let cname_lower = cname.to_ascii_lowercase();
+        let used_by_installed = installed_models.iter().any(|m| {
+            m.components_json
+                .to_ascii_lowercase()
+                .contains(&cname_lower)
+        });
+        let used_by_other = other_active_filenames.contains(&cname_lower);
+        if !used_by_installed && !used_by_other {
+            let _ = fs::remove_file(&c_dest);
+        }
+    }
+}
+
+/// Removes `.part`, `.part.meta.json`, incomplete primary file, and unreferenced shared
+/// companions for a cancelled or removed Studio catalog download.
+pub fn cleanup_incomplete_catalog_download(
+    managed_models_dir: &Path,
+    catalog_id: &str,
+    installed_models: &[StudioModelRecord],
+    other_active_filenames: &HashSet<String>,
+) {
+    let Some(bp) = catalog_blueprints().into_iter().find(|b| b.id == catalog_id) else {
+        return;
+    };
+    let target_dir = managed_models_dir.join("studio").join(bp.id);
+    let shared_dir = shared_companions_dir(managed_models_dir);
+    let Some(primary_comp) = bp
+        .components
+        .iter()
+        .find(|c| c.role == "diffusion" || c.role == "checkpoint")
+    else {
+        return;
+    };
+    let primary_dest = target_dir.join(&primary_comp.local_filename);
+    let companions: Vec<String> = bp
+        .components
+        .iter()
+        .filter(|c| c.role != "diffusion" && c.role != "checkpoint")
+        .map(|c| c.local_filename.clone())
+        .collect();
+    cleanup_studio_targets(
+        &primary_dest,
+        &shared_dir,
+        &companions,
+        installed_models,
+        other_active_filenames,
+    );
+}
+
+/// Removes `.part`, `.part.meta.json`, incomplete primary file, and unreferenced shared
+/// companions for a cancelled or removed remote Studio download.
+pub fn cleanup_incomplete_remote_download(
+    managed_models_dir: &Path,
+    repo_id: &str,
+    filename: &str,
+    installed_models: &[StudioModelRecord],
+    other_active_filenames: &HashSet<String>,
+) {
+    let basename = filename.rsplit(['/', '\\']).next().unwrap_or(filename);
+    let target_dir = managed_models_dir
+        .join("studio")
+        .join("remote")
+        .join(sanitize_repo_dir(repo_id));
+    let manifest_path = target_dir.join(REMOTE_MANIFEST_FILENAME);
+    if let Ok(raw) = fs::read_to_string(&manifest_path) {
+        if let Ok(m) = serde_json::from_str::<RemoteDownloadManifest>(&raw) {
+            if m.filename == filename {
+                let _ = fs::remove_file(&manifest_path);
+            }
+        }
+    }
+    let shared_dir = shared_companions_dir(managed_models_dir);
+    let primary_dest = target_dir.join(basename);
+    let companions = remote_companion_filenames(repo_id, filename);
+    cleanup_studio_targets(
+        &primary_dest,
+        &shared_dir,
+        &companions,
+        installed_models,
+        other_active_filenames,
+    );
+}
+
+const REMOTE_MANIFEST_FILENAME: &str = ".openloom_remote.json";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct RemoteDownloadManifest {
+    repo_id: String,
+    filename: String,
+    mirror: MirrorId,
+}
+
+#[derive(Debug, Deserialize)]
+struct StudioPartSidecarMeta {
+    total_bytes: u64,
+    chunk_size: u64,
+    completed_chunks: Vec<u32>,
+}
+
+/// Describes an unfinished Studio model download discovered on disk at startup.
+#[derive(Debug, Clone)]
+pub struct ResumableStudioDownload {
+    pub catalog_id: Option<String>,
+    pub repo_id: String,
+    pub filename: Option<String>,
+    pub display_name: String,
+    pub mirror: MirrorId,
+    pub current_file: String,
+    pub completed_files: u32,
+    pub total_files: u32,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+}
+
+/// Returns `(downloaded_bytes, total_bytes)` if a `.part` or `.part.meta.json` exists for `dest`.
+fn read_studio_part_info(dest: &Path) -> Option<(u64, u64)> {
+    let (part, sidecar) = studio_part_paths(dest);
+    if !part.exists() && !sidecar.exists() {
+        return None;
+    }
+    if let Ok(raw) = fs::read_to_string(&sidecar) {
+        if let Ok(meta) = serde_json::from_str::<StudioPartSidecarMeta>(&raw) {
+            let mut seen = HashSet::new();
+            let mut done = 0u64;
+            for idx in meta.completed_chunks {
+                if !seen.insert(idx) {
+                    continue;
+                }
+                let start = (idx as u64).saturating_mul(meta.chunk_size);
+                if start < meta.total_bytes {
+                    let end = start.saturating_add(meta.chunk_size).min(meta.total_bytes);
+                    done = done.saturating_add(end.saturating_sub(start));
+                }
+            }
+            return Some((done, meta.total_bytes));
+        }
+    }
+    let len = fs::metadata(&part).ok().map(|m| m.len())?;
+    Some((len, 0))
+}
+
+#[cfg(test)]
+fn read_studio_part_bytes(dest: &Path) -> Option<u64> {
+    read_studio_part_info(dest).map(|(dl, _)| dl)
+}
+
+/// Discovers unfinished Studio catalog and remote downloads on disk so the Download Queue
+/// can restore them as `Paused` after an app restart.
+pub fn discover_resumable_studio_downloads(
+    managed_models_dir: &Path,
+    installed_models: &[StudioModelRecord],
+    default_mirror: MirrorId,
+) -> Vec<ResumableStudioDownload> {
+    let mut found = Vec::new();
+    let shared_dir = shared_companions_dir(managed_models_dir);
+
+    // 1. Scan curated catalog blueprints under `<managed>/studio/<bp.id>/`.
+    for bp in catalog_blueprints() {
+        let Some(primary_comp) = bp
+            .components
+            .iter()
+            .find(|c| c.role == "diffusion" || c.role == "checkpoint")
+        else {
+            continue;
+        };
+        let target_dir = managed_models_dir.join("studio").join(bp.id);
+        let primary_dest = target_dir.join(&primary_comp.local_filename);
+        let primary_str = primary_dest.to_string_lossy().to_ascii_lowercase();
+
+        let already_installed = installed_models.iter().any(|m| {
+            m.primary_path.to_ascii_lowercase() == primary_str
+                || m.family.eq_ignore_ascii_case(bp.family)
+        });
+        if already_installed {
+            continue;
+        }
+
+        let primary_part = read_studio_part_info(&primary_dest);
+        if !primary_dest.exists() && primary_part.is_none() {
+            continue;
+        }
+
+        let total_files = bp.components.len() as u32;
+        let mut completed_files = 0u32;
+        let mut downloaded_bytes = 0u64;
+        let mut total_bytes = 0u64;
+        let mut current_file = String::new();
+
+        for comp in &bp.components {
+            let is_primary = comp.role == "diffusion" || comp.role == "checkpoint";
+            if is_primary {
+                if primary_dest.exists() {
+                    let sz = fs::metadata(&primary_dest)
+                        .map(|m| m.len())
+                        .unwrap_or(comp.size_bytes);
+                    completed_files += 1;
+                    downloaded_bytes = downloaded_bytes.saturating_add(sz);
+                    total_bytes = total_bytes.saturating_add(sz);
+                } else if let Some((dl, tot)) = primary_part {
+                    downloaded_bytes = downloaded_bytes.saturating_add(dl);
+                    total_bytes = total_bytes.saturating_add(tot.max(comp.size_bytes));
+                    if current_file.is_empty() {
+                        current_file = comp.local_filename.clone();
+                    }
+                } else {
+                    total_bytes = total_bytes.saturating_add(comp.size_bytes);
+                    if current_file.is_empty() {
+                        current_file = comp.local_filename.clone();
+                    }
+                }
+            } else if let Some(existing) =
+                find_existing_companion(managed_models_dir, &comp.local_filename)
+            {
+                let sz = fs::metadata(&existing)
+                    .map(|m| m.len())
+                    .unwrap_or(comp.size_bytes);
+                completed_files += 1;
+                downloaded_bytes = downloaded_bytes.saturating_add(sz);
+                total_bytes = total_bytes.saturating_add(sz);
+            } else {
+                let c_dest = shared_dir.join(&comp.local_filename);
+                if let Some((dl, tot)) = read_studio_part_info(&c_dest) {
+                    downloaded_bytes = downloaded_bytes.saturating_add(dl);
+                    total_bytes = total_bytes.saturating_add(tot.max(comp.size_bytes));
+                } else {
+                    total_bytes = total_bytes.saturating_add(comp.size_bytes);
+                }
+                if current_file.is_empty() {
+                    current_file = comp.local_filename.clone();
+                }
+            }
+        }
+
+        if current_file.is_empty() {
+            current_file = primary_comp.local_filename.clone();
+        }
+        total_bytes = total_bytes.max(downloaded_bytes);
+
+        found.push(ResumableStudioDownload {
+            catalog_id: Some(bp.id.to_string()),
+            repo_id: bp.id.to_string(),
+            filename: None,
+            display_name: bp.display_name.to_string(),
+            mirror: default_mirror,
+            current_file,
+            completed_files,
+            total_files,
+            downloaded_bytes,
+            total_bytes,
+        });
+    }
+
+    // 2. Scan remote downloads under `<managed>/studio/remote/*/.openloom_remote.json`.
+    let remote_root = managed_models_dir.join("studio").join("remote");
+    if let Ok(entries) = fs::read_dir(remote_root) {
+        for ent in entries.flatten() {
+            let dir = ent.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let manifest_path = dir.join(REMOTE_MANIFEST_FILENAME);
+            let Ok(raw) = fs::read_to_string(&manifest_path) else {
+                continue;
+            };
+            let Ok(manifest) = serde_json::from_str::<RemoteDownloadManifest>(&raw) else {
+                continue;
+            };
+            let basename = manifest
+                .filename
+                .rsplit(['/', '\\'])
+                .next()
+                .unwrap_or(&manifest.filename);
+            if basename.is_empty() {
+                continue;
+            }
+            let primary_dest = dir.join(basename);
+            let primary_str = primary_dest.to_string_lossy().to_ascii_lowercase();
+            let already_installed = installed_models
+                .iter()
+                .any(|m| m.primary_path.to_ascii_lowercase() == primary_str);
+            if already_installed {
+                continue;
+            }
+
+            let primary_part = read_studio_part_info(&primary_dest);
+            if !primary_dest.exists() && primary_part.is_none() {
+                continue;
+            }
+
+            let profile = match_studio_model_profile(&format!("{}/{basename}", manifest.repo_id));
+            let companions = if profile.family.to_ascii_lowercase().contains("sdxl") {
+                Vec::new()
+            } else {
+                shared_companions_for_family(&profile.family)
+            };
+
+            let total_files = 1 + companions.len() as u32;
+            let mut completed_files = 0u32;
+            let mut downloaded_bytes = 0u64;
+            let mut total_bytes = 0u64;
+            let mut current_file = String::new();
+
+            if primary_dest.exists() {
+                let sz = fs::metadata(&primary_dest).map(|m| m.len()).unwrap_or(0);
+                completed_files += 1;
+                downloaded_bytes = downloaded_bytes.saturating_add(sz);
+                total_bytes = total_bytes.saturating_add(sz);
+            } else if let Some((dl, tot)) = primary_part {
+                downloaded_bytes = downloaded_bytes.saturating_add(dl);
+                total_bytes = total_bytes.saturating_add(tot);
+                current_file = basename.to_string();
+            }
+
+            for comp in &companions {
+                if let Some(existing) =
+                    find_existing_companion(managed_models_dir, &comp.local_filename)
+                {
+                    let sz = fs::metadata(&existing)
+                        .map(|m| m.len())
+                        .unwrap_or(comp.size_bytes);
+                    completed_files += 1;
+                    downloaded_bytes = downloaded_bytes.saturating_add(sz);
+                    total_bytes = total_bytes.saturating_add(sz);
+                } else {
+                    let c_dest = shared_dir.join(&comp.local_filename);
+                    if let Some((dl, tot)) = read_studio_part_info(&c_dest) {
+                        downloaded_bytes = downloaded_bytes.saturating_add(dl);
+                        total_bytes = total_bytes.saturating_add(tot.max(comp.size_bytes));
+                    } else {
+                        total_bytes = total_bytes.saturating_add(comp.size_bytes);
+                    }
+                    if current_file.is_empty() {
+                        current_file = comp.local_filename.clone();
+                    }
+                }
+            }
+
+            if current_file.is_empty() {
+                current_file = basename.to_string();
+            }
+            total_bytes = total_bytes.max(downloaded_bytes);
+
+            let display_name = basename.to_string();
+            found.push(ResumableStudioDownload {
+                catalog_id: None,
+                repo_id: manifest.repo_id,
+                filename: Some(manifest.filename),
+                display_name,
+                mirror: manifest.mirror,
+                current_file,
+                completed_files,
+                total_files,
+                downloaded_bytes,
+                total_bytes,
+            });
+        }
+    }
+
+    found
+}
+
 /// Returns the verified shared companion components required for a known Studio model family.
 pub fn shared_companions_for_family(family: &str) -> Vec<StudioCatalogComponent> {
     let key = family.to_ascii_lowercase();
-    if key.contains("qwen-image-edit") || key.contains("qwen_image_edit") {
+    if key.contains("qwen-image-2.1") || key.contains("qwen_image_2.1") {
+        vec![
+            StudioCatalogComponent {
+                role: "llm".to_string(),
+                repo_id: "Qwen/Qwen3-VL-8B-Instruct-GGUF".to_string(),
+                remote_path: "Qwen3VL-8B-Instruct-Q4_K_M.gguf".to_string(),
+                local_filename: "Qwen3VL-8B-Instruct-Q4_K_M.gguf".to_string(),
+                size_bytes: 4_795 * MIB,
+            },
+            StudioCatalogComponent {
+                role: "llm_vision".to_string(),
+                repo_id: "Qwen/Qwen3-VL-8B-Instruct-GGUF".to_string(),
+                remote_path: "mmproj-Qwen3VL-8B-Instruct-F16.gguf".to_string(),
+                local_filename: "mmproj-Qwen3VL-8B-Instruct-F16.gguf".to_string(),
+                size_bytes: 1_105 * MIB,
+            },
+            StudioCatalogComponent {
+                role: "vae".to_string(),
+                repo_id: "Comfy-Org/Qwen-Image-2.1".to_string(),
+                remote_path: "vae/qwen_image_2.1_vae_bf16.safetensors".to_string(),
+                local_filename: "qwen_image_2.1_vae_bf16.safetensors".to_string(),
+                size_bytes: 644 * MIB,
+            },
+        ]
+    } else if key.contains("qwen-image-edit") || key.contains("qwen_image_edit") {
         vec![
             StudioCatalogComponent {
                 role: "llm".to_string(),
@@ -309,6 +1037,63 @@ pub fn shared_companions_for_family(family: &str) -> Vec<StudioCatalogComponent>
                 remote_path: "ae.safetensors".to_string(),
                 local_filename: "ae.safetensors".to_string(),
                 size_bytes: 335 * MIB,
+            },
+        ]
+    } else if key.contains("flux2-klein-4b")
+        || key.contains("flux-2-klein-4b")
+        || key.contains("flux2_klein_4b")
+    {
+        vec![
+            StudioCatalogComponent {
+                role: "llm".to_string(),
+                repo_id: "Qwen/Qwen3-4B-GGUF".to_string(),
+                remote_path: "Qwen3-4B-Q4_K_M.gguf".to_string(),
+                local_filename: "Qwen3-4B-Q4_K_M.gguf".to_string(),
+                size_bytes: 2_382 * MIB,
+            },
+            StudioCatalogComponent {
+                role: "vae".to_string(),
+                repo_id: "Comfy-Org/flux2-klein-4B".to_string(),
+                remote_path: "split_files/vae/flux2-vae.safetensors".to_string(),
+                local_filename: "flux2-vae.safetensors".to_string(),
+                size_bytes: 321 * MIB,
+            },
+        ]
+    } else if key.contains("flux2-klein-9b")
+        || key.contains("flux-2-klein-9b")
+        || key.contains("flux2_klein_9b")
+    {
+        vec![
+            StudioCatalogComponent {
+                role: "llm".to_string(),
+                repo_id: "unsloth/Qwen3-8B-GGUF".to_string(),
+                remote_path: "Qwen3-8B-Q4_K_M.gguf".to_string(),
+                local_filename: "Qwen3-8B-Q4_K_M.gguf".to_string(),
+                size_bytes: 4_795 * MIB,
+            },
+            StudioCatalogComponent {
+                role: "vae".to_string(),
+                repo_id: "Comfy-Org/flux2-klein-4B".to_string(),
+                remote_path: "split_files/vae/flux2-vae.safetensors".to_string(),
+                local_filename: "flux2-vae.safetensors".to_string(),
+                size_bytes: 321 * MIB,
+            },
+        ]
+    } else if key.contains("flux2-dev") || key.contains("flux-2-dev") || key.contains("flux2_dev") {
+        vec![
+            StudioCatalogComponent {
+                role: "llm".to_string(),
+                repo_id: "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF".to_string(),
+                remote_path: "Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf".to_string(),
+                local_filename: "Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf".to_string(),
+                size_bytes: 13_670 * MIB,
+            },
+            StudioCatalogComponent {
+                role: "vae".to_string(),
+                repo_id: "Comfy-Org/flux2-dev".to_string(),
+                remote_path: "split_files/vae/flux2-vae.safetensors".to_string(),
+                local_filename: "flux2-vae.safetensors".to_string(),
+                size_bytes: 321 * MIB,
             },
         ]
     } else if key.contains("flux") {
@@ -421,6 +1206,7 @@ pub async fn download_catalog_model<F>(
     hf_token: Option<&str>,
     job_id: &str,
     cancel: &Arc<AtomicBool>,
+    pause: Option<&Arc<AtomicBool>>,
     concurrency: usize,
     sink: &Arc<dyn EventSink>,
     on_progress: F,
@@ -462,17 +1248,24 @@ where
         };
 
         if !dest.exists() {
+            if cancel.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(AppError::Internal("Download cancelled".to_string()));
+            }
+            if pause.is_some_and(|p| p.load(std::sync::atomic::Ordering::SeqCst)) {
+                return Err(AppError::Internal("Download paused".to_string()));
+            }
             let url = build_remote_file_url(mirror, &comp.repo_id, &comp.remote_path);
             let done_before = cumulative_done;
             let file_label = comp.local_filename.clone();
             let cb_shared = Arc::clone(&on_progress_shared);
-            download_stream_to_file_accelerated(
+            download_stream_to_file_controllable(
                 &url,
                 &dest,
                 auth,
                 job_id,
                 "downloading_model",
                 Some(cancel),
+                pause,
                 concurrency,
                 sink,
                 move |dl, _tot, speed| {
@@ -1108,6 +1901,7 @@ pub async fn download_remote_studio_model<F>(
     hf_token: Option<&str>,
     job_id: &str,
     cancel: &Arc<AtomicBool>,
+    pause: Option<&Arc<AtomicBool>>,
     concurrency: usize,
     sink: &Arc<dyn EventSink>,
     on_progress: F,
@@ -1128,6 +1922,15 @@ where
     let shared_dir = shared_companions_dir(managed_models_dir);
     fs::create_dir_all(&target_dir)?;
     fs::create_dir_all(&shared_dir)?;
+
+    let manifest_path = target_dir.join(REMOTE_MANIFEST_FILENAME);
+    if let Ok(manifest_json) = serde_json::to_string(&RemoteDownloadManifest {
+        repo_id: repo_id.to_string(),
+        filename: filename.to_string(),
+        mirror,
+    }) {
+        let _ = fs::write(&manifest_path, manifest_json);
+    }
 
     let profile = match_studio_model_profile(&format!("{repo_id}/{basename}"));
     let companions = if profile.family.to_ascii_lowercase().contains("sdxl") {
@@ -1152,16 +1955,23 @@ where
     let mut cumulative_done = 0u64;
 
     if !dest.exists() {
+        if cancel.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(AppError::Internal("Download cancelled".to_string()));
+        }
+        if pause.is_some_and(|p| p.load(std::sync::atomic::Ordering::SeqCst)) {
+            return Err(AppError::Internal("Download paused".to_string()));
+        }
         let url = build_remote_file_url(mirror, repo_id, filename);
         let label = basename.to_string();
         let cb_shared = Arc::clone(&on_progress_shared);
-        download_stream_to_file_accelerated(
+        download_stream_to_file_controllable(
             &url,
             &dest,
             auth,
             job_id,
             "downloading_model",
             Some(cancel),
+            pause,
             concurrency,
             sink,
             move |dl, tot, speed| {
@@ -1206,14 +2016,21 @@ where
         let url = build_remote_file_url(mirror, &comp.repo_id, &comp.remote_path);
         let label = comp.local_filename.clone();
         let done_before = cumulative_done;
+        if cancel.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(AppError::Internal("Download cancelled".to_string()));
+        }
+        if pause.is_some_and(|p| p.load(std::sync::atomic::Ordering::SeqCst)) {
+            return Err(AppError::Internal("Download paused".to_string()));
+        }
         let cb_shared = Arc::clone(&on_progress_shared);
-        download_stream_to_file_accelerated(
+        download_stream_to_file_controllable(
             &url,
             &comp_dest,
             auth,
             job_id,
             "downloading_companion",
             Some(cancel),
+            pause,
             concurrency,
             sink,
             move |dl, _tot, speed| {
@@ -1265,6 +2082,7 @@ where
         quant_label: extract_quant_label(basename),
         created_at_ms: current_timestamp_ms(),
     };
+    let _ = fs::remove_file(&manifest_path);
     sink.emit_json(
         "studio://job-progress",
         json!({
@@ -1393,6 +2211,90 @@ mod tests {
         assert_eq!(shared_companions_for_family("sdxl-turbo").len(), 0);
         assert!(build_studio_search_url(MirrorId::HuggingFace, "flux schnell", 8)
             .contains("search=flux%20schnell"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn cleanup_incomplete_catalog_removes_temp_and_unreferenced_companions() {
+        let managed = std::env::temp_dir().join(format!(
+            "openloom_studio_cleanup_{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        let target_dir = managed.join("studio").join("flux2-klein-4b-q4");
+        let shared_dir = shared_companions_dir(&managed);
+        fs::create_dir_all(&target_dir).unwrap();
+        fs::create_dir_all(&shared_dir).unwrap();
+
+        let primary = target_dir.join("flux-2-klein-4b-Q4_K_M.gguf");
+        let (p_part, p_sc) = studio_part_paths(&primary);
+        let qwen4b = shared_dir.join("Qwen3-4B-Q4_K_M.gguf"); // referenced by installed z-image
+        let flux2_vae = shared_dir.join("flux2-vae.safetensors"); // unreferenced!
+        let (v_part, v_sc) = studio_part_paths(&flux2_vae);
+
+        fs::write(&p_part, b"part").unwrap();
+        fs::write(&p_sc, b"{}").unwrap();
+        fs::write(&qwen4b, b"shared-keep").unwrap();
+        fs::write(&flux2_vae, b"shared-drop").unwrap();
+        fs::write(&v_part, b"vpart").unwrap();
+        fs::write(&v_sc, b"{}").unwrap();
+
+        let installed = vec![StudioModelRecord {
+            id: "z".to_string(),
+            display_name: "Z-Image-Turbo".to_string(),
+            family: "z-image-turbo".to_string(),
+            role: StudioModelRole::T2i,
+            engine_kind: StudioEngineKind::SdCpp,
+            source_type: StudioModelSource::Downloaded,
+            primary_path: managed
+                .join("studio/z-image-turbo-q4/z_image_turbo-Q4_K_M.gguf")
+                .to_string_lossy()
+                .into_owned(),
+            components_json: serde_json::json!({ "llm": qwen4b.to_string_lossy() }).to_string(),
+            total_size_bytes: 1,
+            quant_label: Some("Q4_K_M".to_string()),
+            created_at_ms: 0,
+        }];
+
+        cleanup_incomplete_catalog_download(
+            &managed,
+            "flux2-klein-4b-q4",
+            &installed,
+            &HashSet::new(),
+        );
+        assert!(!p_part.exists());
+        assert!(!p_sc.exists());
+        assert!(!target_dir.exists(), "empty model dir should be removed");
+        assert!(!v_part.exists());
+        assert!(!v_sc.exists());
+        assert!(!flux2_vae.exists(), "unreferenced shared companion must be removed");
+        assert!(qwen4b.exists(), "shared companion used by installed model must stay");
+
+        let _ = fs::remove_dir_all(&managed);
+    }
+
+    #[test]
+    fn read_studio_part_bytes_parses_sidecar_chunks() {
+        let tmp = std::env::temp_dir().join(format!(
+            "openloom_studio_part_meta_{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        fs::create_dir_all(&tmp).unwrap();
+        let dest = tmp.join("z_image_turbo-Q4_K_M.gguf");
+        let (part, sidecar) = studio_part_paths(&dest);
+        let chunk = 16 * MIB;
+        fs::write(&part, b"placeholder").unwrap();
+        fs::write(
+            &sidecar,
+            serde_json::json!({
+                "total_bytes": 10 * chunk,
+                "chunk_size": chunk,
+                "etag": null,
+                "completed_chunks": [0, 1, 2, 2],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(read_studio_part_bytes(&dest), Some(3 * chunk));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

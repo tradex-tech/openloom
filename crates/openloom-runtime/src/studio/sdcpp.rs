@@ -5,11 +5,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use openloom_core::{AppError, BackendKind, EngineKind, EngineReleaseInfo, StudioEngineStatus};
+use openloom_core::fit::compute_hardware_budget;
+use openloom_core::{
+    AppError, BackendKind, EngineKind, EngineReleaseInfo, HardwareSnapshot, StudioEngineStatus,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use walkdir::WalkDir;
 use zip::ZipArchive;
@@ -318,6 +321,30 @@ pub struct SdCppInvocation {
     pub reference_images: Vec<PathBuf>,
     pub output_path: PathBuf,
     pub flash_attention: bool,
+    pub offload_to_cpu: bool,
+}
+
+/// Returns `true` when `sd-cli` should pass `--offload-to-cpu` for LLM-encoded models.
+/// Only offloads when hardware is unknown, CPU-only, or the model plus working headroom
+/// exceeds the machine's safe GPU acceleration pool (so compact models like `Z-Image-Turbo`
+/// stay fully GPU-accelerated on 16 GiB+ Arc/iGPU UMA).
+pub fn should_offload_to_cpu(
+    has_llm_encoder: bool,
+    total_model_bytes: u64,
+    hw: Option<&HardwareSnapshot>,
+) -> bool {
+    if !has_llm_encoder {
+        return false;
+    }
+    let Some(hw) = hw else {
+        return true;
+    };
+    let budget = compute_hardware_budget(hw);
+    if budget.safe_gpu_bytes == 0 {
+        return true;
+    }
+    const WORKING_HEADROOM: u64 = 2_560 * 1024 * 1024; // 2.5 GiB for activations & VAE decode
+    total_model_bytes.saturating_add(WORKING_HEADROOM) > budget.safe_gpu_bytes
 }
 
 /// Pure CLI argument builder for `sd-cli` supporting SDXL, FLUX, Z-Image, Qwen-Image,
@@ -404,6 +431,10 @@ pub fn build_sdcpp_args(inv: &SdCppInvocation) -> Vec<String> {
         args.push("--diffusion-fa".to_string());
     }
 
+    if inv.offload_to_cpu {
+        args.push("--offload-to-cpu".to_string());
+    }
+
     args.push("-o".to_string());
     args.push(inv.output_path.to_string_lossy().into_owned());
     args
@@ -451,6 +482,172 @@ pub fn parse_sdcpp_progress_line(line: &str) -> Option<(u32, u32)> {
     None
 }
 
+/// Classifies non-step `sd-cli` console output into user-facing job phases.
+pub fn detect_sdcpp_phase(line: &str) -> Option<&'static str> {
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("decode_first_stage")
+        || lower.contains("vae decode")
+        || lower.contains("decoding latent")
+        || lower.contains("sampling completed")
+    {
+        Some("decoding_vae")
+    } else if lower.contains("loading model")
+        || lower.contains("loading tensors")
+        || lower.contains("loading diffusion")
+        || lower.contains("loading llm")
+        || lower.contains("loading vae")
+        || lower.contains("loading clip")
+    {
+        Some("loading_model")
+    } else {
+        None
+    }
+}
+
+/// Streams a raw stdout/stderr pipe splitting on both `\r` and `\n` so tqdm-style
+/// carriage-return progress bars emitted by `sd-cli` update live instead of stalling.
+async fn stream_sdcpp_pipe<R: tokio::io::AsyncRead + Unpin>(
+    mut reader: R,
+    sink: Arc<dyn EventSink>,
+    job_id: String,
+    batch_item_index: usize,
+    batch_item_total: usize,
+    log_buf: Arc<tokio::sync::Mutex<Vec<String>>>,
+) {
+    let mut chunk = [0u8; 4096];
+    let mut pending: Vec<u8> = Vec::with_capacity(512);
+    let mut last_emit = Instant::now() - PROGRESS_THROTTLE;
+    let mut last_step: Option<u32> = None;
+    let mut saw_step = false;
+    let mut last_phase: Option<&'static str> = None;
+
+    let process_segment = |seg: &str,
+                           last_emit: &mut Instant,
+                           last_step: &mut Option<u32>,
+                           saw_step: &mut bool,
+                           last_phase: &mut Option<&'static str>| {
+        if let Some((cur, tot)) = parse_sdcpp_progress_line(seg) {
+            *saw_step = true;
+            let step_changed = *last_step != Some(cur);
+            if step_changed || last_emit.elapsed() >= PROGRESS_THROTTLE || cur == tot {
+                *last_step = Some(cur);
+                *last_emit = Instant::now();
+                let item_frac = cur as f64 / tot as f64;
+                let overall_pct = ((batch_item_index.saturating_sub(1) as f64 + item_frac)
+                    / batch_item_total.max(1) as f64)
+                    * 82.0
+                    + 10.0;
+                let phase = if cur == tot {
+                    "decoding_vae"
+                } else {
+                    "generating"
+                };
+                *last_phase = Some(phase);
+                sink.emit_json(
+                    "studio://job-progress",
+                    json!({
+                        "jobId": job_id,
+                        "phase": phase,
+                        "currentStep": cur,
+                        "totalSteps": tot,
+                        "percent": overall_pct.clamp(10.0, 95.0),
+                        "itemIndex": batch_item_index,
+                        "itemTotal": batch_item_total,
+                    }),
+                );
+            }
+            return true;
+        }
+        if let Some(phase) = detect_sdcpp_phase(seg) {
+            if phase == "loading_model" && !*saw_step && *last_phase != Some("loading_model") {
+                *last_phase = Some("loading_model");
+                sink.emit_json(
+                    "studio://job-progress",
+                    json!({
+                        "jobId": job_id,
+                        "phase": "loading_model",
+                        "currentStep": 0,
+                        "totalSteps": 0,
+                        "percent": 6.0,
+                        "itemIndex": batch_item_index,
+                        "itemTotal": batch_item_total,
+                    }),
+                );
+            } else if phase == "decoding_vae" && *last_phase != Some("decoding_vae") {
+                *last_phase = Some("decoding_vae");
+                sink.emit_json(
+                    "studio://job-progress",
+                    json!({
+                        "jobId": job_id,
+                        "phase": "decoding_vae",
+                        "currentStep": last_step.unwrap_or(0),
+                        "totalSteps": last_step.unwrap_or(0),
+                        "percent": 95.0,
+                        "itemIndex": batch_item_index,
+                        "itemTotal": batch_item_total,
+                    }),
+                );
+            }
+        }
+        false
+    };
+
+    loop {
+        match reader.read(&mut chunk).await {
+            Ok(0) => break,
+            Ok(n) => {
+                for &b in &chunk[..n] {
+                    if b == b'\r' || b == b'\n' {
+                        if !pending.is_empty() {
+                            let seg = String::from_utf8_lossy(&pending).trim().to_string();
+                            pending.clear();
+                            if !seg.is_empty() {
+                                let is_progress = process_segment(
+                                    &seg,
+                                    &mut last_emit,
+                                    &mut last_step,
+                                    &mut saw_step,
+                                    &mut last_phase,
+                                );
+                                if !is_progress {
+                                    let mut g = log_buf.lock().await;
+                                    g.push(seg);
+                                    if g.len() > 20 {
+                                        g.remove(0);
+                                    }
+                                }
+                            }
+                        }
+                    } else if pending.len() < 4096 {
+                        pending.push(b);
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+
+    if !pending.is_empty() {
+        let seg = String::from_utf8_lossy(&pending).trim().to_string();
+        if !seg.is_empty() {
+            let is_progress = process_segment(
+                &seg,
+                &mut last_emit,
+                &mut last_step,
+                &mut saw_step,
+                &mut last_phase,
+            );
+            if !is_progress {
+                let mut g = log_buf.lock().await;
+                g.push(seg);
+                if g.len() > 20 {
+                    g.remove(0);
+                }
+            }
+        }
+    }
+}
+
 /// Runs `sd-cli` asynchronously, streaming parsed step progress and guarding child lifetime
 /// via Windows `ChildJobGuard`.
 pub async fn run_sdcpp_cli(
@@ -480,76 +677,41 @@ pub async fn run_sdcpp_cli(
         .map_err(|e| AppError::EngineStartFailed(format!("Failed spawning sd-cli: {e}")))?;
     let _job_guard = child.id().and_then(ChildJobGuard::attach);
 
+    sink.emit_json(
+        "studio://job-progress",
+        json!({
+            "jobId": job_id,
+            "phase": "loading_model",
+            "currentStep": 0,
+            "totalSteps": inv.steps,
+            "percent": 5.0,
+            "itemIndex": batch_item_index,
+            "itemTotal": batch_item_total,
+        }),
+    );
+
     let last_stderr = Arc::new(tokio::sync::Mutex::new(Vec::<String>::new()));
 
     if let Some(stdout) = child.stdout.take() {
-        let sink_c = Arc::clone(sink);
-        let jid = job_id.to_string();
-        let log_buf = Arc::clone(&last_stderr);
-        tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
-            let mut last_emit = Instant::now() - PROGRESS_THROTTLE;
-            while let Ok(Some(line)) = lines.next_line().await {
-                if let Some((cur, tot)) = parse_sdcpp_progress_line(&line) {
-                    if last_emit.elapsed() >= PROGRESS_THROTTLE || cur == tot {
-                        last_emit = Instant::now();
-                        let pct = (cur as f64 / tot as f64) * 100.0;
-                        sink_c.emit_json(
-                            "studio://job-progress",
-                            json!({
-                                "jobId": jid,
-                                "phase": "generating",
-                                "currentStep": cur,
-                                "totalSteps": tot,
-                                "percent": pct.clamp(1.0, 99.0),
-                                "itemIndex": batch_item_index,
-                                "itemTotal": batch_item_total,
-                            }),
-                        );
-                    }
-                }
-                let mut g = log_buf.lock().await;
-                g.push(line);
-                if g.len() > 20 {
-                    g.remove(0);
-                }
-            }
-        });
+        tokio::spawn(stream_sdcpp_pipe(
+            stdout,
+            Arc::clone(sink),
+            job_id.to_string(),
+            batch_item_index,
+            batch_item_total,
+            Arc::clone(&last_stderr),
+        ));
     }
 
     if let Some(stderr) = child.stderr.take() {
-        let sink_c = Arc::clone(sink);
-        let jid = job_id.to_string();
-        let log_buf = Arc::clone(&last_stderr);
-        tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
-            let mut last_emit = Instant::now() - PROGRESS_THROTTLE;
-            while let Ok(Some(line)) = lines.next_line().await {
-                if let Some((cur, tot)) = parse_sdcpp_progress_line(&line) {
-                    if last_emit.elapsed() >= PROGRESS_THROTTLE || cur == tot {
-                        last_emit = Instant::now();
-                        let pct = (cur as f64 / tot as f64) * 100.0;
-                        sink_c.emit_json(
-                            "studio://job-progress",
-                            json!({
-                                "jobId": jid,
-                                "phase": "generating",
-                                "currentStep": cur,
-                                "totalSteps": tot,
-                                "percent": pct.clamp(1.0, 99.0),
-                                "itemIndex": batch_item_index,
-                                "itemTotal": batch_item_total,
-                            }),
-                        );
-                    }
-                }
-                let mut g = log_buf.lock().await;
-                g.push(line);
-                if g.len() > 20 {
-                    g.remove(0);
-                }
-            }
-        });
+        tokio::spawn(stream_sdcpp_pipe(
+            stderr,
+            Arc::clone(sink),
+            job_id.to_string(),
+            batch_item_index,
+            batch_item_total,
+            Arc::clone(&last_stderr),
+        ));
     }
 
     loop {
@@ -662,6 +824,7 @@ mod tests {
             reference_images: vec![PathBuf::from("C:/ref.png")],
             output_path: PathBuf::from("C:/out.png"),
             flash_attention: true,
+            offload_to_cpu: true,
             ..Default::default()
         };
         let args = build_sdcpp_args(&inv);
@@ -671,6 +834,7 @@ mod tests {
         assert!(args.contains(&"--mask".to_string()));
         assert!(args.contains(&"-r".to_string()));
         assert!(args.contains(&"--diffusion-fa".to_string()));
+        assert!(args.contains(&"--offload-to-cpu".to_string()));
         assert!(!args.contains(&"-n".to_string()));
     }
 
@@ -679,5 +843,67 @@ mod tests {
         assert_eq!(parse_sdcpp_progress_line("  |========  | 12/20 - 1.25s/it"), Some((12, 20)));
         assert_eq!(parse_sdcpp_progress_line("step 3/4 [### ]"), Some((3, 4)));
         assert_eq!(parse_sdcpp_progress_line("C:/foo/2026/12/24/bar.png"), None);
+        assert_eq!(detect_sdcpp_phase("[INFO] loading diffusion model from ..."), Some("loading_model"));
+        assert_eq!(detect_sdcpp_phase("[INFO] sampling completed, taking 12.3s"), Some("decoding_vae"));
+        assert_eq!(detect_sdcpp_phase("[INFO] decode_first_stage completed"), Some("decoding_vae"));
+    }
+
+    #[test]
+    fn smart_offload_keeps_compact_llm_models_on_arc_igpu() {
+        use openloom_core::GpuAdapter;
+        const GIB: u64 = 1024 * 1024 * 1024;
+        let arc_hw = HardwareSnapshot {
+            os: "Windows 11".to_string(),
+            arch: "x86_64".to_string(),
+            cpu_brand: "Intel Ultra 9".to_string(),
+            physical_cores: 16,
+            p_core_count: 6,
+            logical_cores: 16,
+            total_ram_bytes: 32 * GIB,
+            free_ram_bytes: 22 * GIB,
+            gpus: vec![GpuAdapter {
+                index: 0,
+                name: "Intel Arc 140T".to_string(),
+                vendor_id: 0x8086,
+                device_id: 0x7D51,
+                dedicated_vram_bytes: 128 * 1024 * 1024,
+                shared_system_memory_bytes: 18 * GIB,
+                is_integrated: true,
+                is_software_adapter: false,
+            }],
+            selected_gpu_index: Some(0),
+            available_backends: vec![BackendKind::Vulkan, BackendKind::Cpu],
+            recommended_backend: BackendKind::Vulkan,
+            captured_at_ms: 0,
+        };
+        assert!(!should_offload_to_cpu(true, 6_500 * 1024 * 1024, Some(&arc_hw)));
+        assert!(should_offload_to_cpu(true, 18 * GIB, Some(&arc_hw)));
+        assert!(!should_offload_to_cpu(false, 18 * GIB, Some(&arc_hw)));
+    }
+
+    #[tokio::test]
+    async fn streams_carriage_return_progress_segments_in_real_time() {
+        struct CollectingSink(std::sync::Mutex<Vec<serde_json::Value>>);
+        impl EventSink for CollectingSink {
+            fn emit_json(&self, _event: &str, payload: serde_json::Value) {
+                self.0.lock().unwrap().push(payload);
+            }
+        }
+        let sink = Arc::new(CollectingSink(std::sync::Mutex::new(Vec::new())));
+        let sink_dyn: Arc<dyn EventSink> = sink.clone();
+        let data = b"[INFO] loading model weights\n  |==  | 1/8 - 1.0s/it\r  |====| 4/8 - 1.0s/it\r  |====| 8/8 - 1.0s/it\r[INFO] decode_first_stage\n";
+        let log_buf = Arc::new(tokio::sync::Mutex::new(Vec::new()));
+        stream_sdcpp_pipe(&data[..], sink_dyn, "j1".to_string(), 1, 1, log_buf).await;
+
+        let events = sink.0.lock().unwrap();
+        let steps: Vec<u64> = events
+            .iter()
+            .filter_map(|v| v.get("currentStep").and_then(|s| s.as_u64()))
+            .collect();
+        assert!(steps.contains(&1), "events: {events:?}");
+        assert!(steps.contains(&4), "events: {events:?}");
+        assert!(steps.contains(&8), "events: {events:?}");
+        assert!(events.iter().any(|v| v.get("phase").and_then(|p| p.as_str()) == Some("loading_model")));
+        assert!(events.iter().any(|v| v.get("phase").and_then(|p| p.as_str()) == Some("decoding_vae")));
     }
 }

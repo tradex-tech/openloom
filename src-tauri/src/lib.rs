@@ -62,6 +62,7 @@ pub fn run() {
     let gateway_setup = gateway.clone();
     let store_setup = store.clone();
     let dl_setup = downloader.clone();
+    let studio_setup = studio.clone();
     let runtime_tray = runtime.clone();
     let store_close = store.clone();
 
@@ -160,6 +161,9 @@ pub fn run() {
             // Hydrate resumable `.part` downloads and start local API gateway.
             let sink = Arc::new(TauriEventSink::new(app.handle().clone()));
             let managed_dir = store_setup.get_managed_models_dir().ok();
+            if let Some(ref dir) = managed_dir {
+                studio_setup.discover_resumable_downloads(dir, &store_setup);
+            }
             let (port, api_key, idle_mins) = store_setup
                 .get_gateway_config()
                 .unwrap_or((11435, None, 10));
@@ -206,6 +210,7 @@ pub fn run() {
             commands::hub::pause_download,
             commands::hub::resume_download,
             commands::hub::cancel_download,
+            commands::hub::remove_download,
             // Runtime
             commands::runtime::compute_launch_plan,
             commands::runtime::start_model,
@@ -266,6 +271,9 @@ pub fn run() {
             commands::studio::studio_import_sdcpp_zip,
             commands::studio::studio_download_catalog_model,
             commands::studio::studio_list_downloads,
+            commands::studio::studio_pause_download,
+            commands::studio::studio_resume_download,
+            commands::studio::studio_remove_download,
             commands::studio::studio_search_remote_models,
             commands::studio::studio_download_remote_model,
             commands::studio::studio_enhance_prompt,

@@ -292,6 +292,37 @@ pub async fn download_stream_to_file_accelerated<F>(
 where
     F: FnMut(u64, u64, u64) + Send + Sync + 'static,
 {
+    download_stream_to_file_controllable(
+        url,
+        dest,
+        bearer_token,
+        job_id,
+        phase,
+        cancel,
+        None,
+        concurrency,
+        sink,
+        on_progress,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn download_stream_to_file_controllable<F>(
+    url: &str,
+    dest: &Path,
+    bearer_token: Option<&str>,
+    job_id: &str,
+    phase: &str,
+    cancel: Option<&Arc<AtomicBool>>,
+    pause: Option<&Arc<AtomicBool>>,
+    concurrency: usize,
+    sink: &Arc<dyn EventSink>,
+    on_progress: F,
+) -> Result<(), AppError>
+where
+    F: FnMut(u64, u64, u64) + Send + Sync + 'static,
+{
     use crate::hub::chunked::{
         build_accelerated_client, download_chunked_to_part, probe_remote_file, ChunkedConfig,
         ChunkedControl, ChunkedOutcome, DEFAULT_CHUNK_SIZE, MULTI_CONN_MIN_BYTES,
@@ -333,6 +364,7 @@ where
                     .unwrap_or_default();
 
                 let cancel_poll = cancel.cloned();
+                let pause_poll = pause.cloned();
                 let on_prog_cb = Arc::clone(&on_progress_shared);
                 let sink_cb = Arc::clone(sink);
                 let jid_cb = job_id.to_string();
@@ -359,6 +391,11 @@ where
                             .is_some_and(|c| c.load(Ordering::SeqCst))
                         {
                             ChunkedControl::Cancel
+                        } else if pause_poll
+                            .as_ref()
+                            .is_some_and(|p| p.load(Ordering::SeqCst))
+                        {
+                            ChunkedControl::Pause
                         } else {
                             ChunkedControl::Continue
                         }
@@ -452,7 +489,12 @@ where
         if cancel.is_some_and(|c| c.load(Ordering::SeqCst)) {
             drop(writer);
             let _ = fs::remove_file(&part);
+            let _ = fs::remove_file(&sidecar_path);
             return Err(AppError::Internal("Download cancelled".to_string()));
+        }
+        if pause.is_some_and(|p| p.load(Ordering::SeqCst)) {
+            drop(writer);
+            return Err(AppError::Internal("Download paused".to_string()));
         }
         let chunk = chunk_res.map_err(|e| AppError::Network(e.to_string()))?;
         writer.write_all(&chunk).await?;

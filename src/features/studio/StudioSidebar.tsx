@@ -31,6 +31,7 @@ interface StudioSidebarProps {
   onCreateCollection: (name: string) => Promise<StudioCollection | null>;
   onRenameCollection: (id: string, name: string) => Promise<void>;
   onDeleteCollection: (id: string) => Promise<void>;
+  onDeleteAsset: (assetId: string) => Promise<void>;
   onRevealCollection: (id: string) => void;
 }
 
@@ -49,6 +50,7 @@ export function StudioSidebar({
   onCreateCollection,
   onRenameCollection,
   onDeleteCollection,
+  onDeleteAsset,
   onRevealCollection,
 }: StudioSidebarProps) {
   const { t } = useTranslation();
@@ -57,6 +59,7 @@ export function StudioSidebar({
   const [nameDraft, setNameDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<StudioCollection | null>(null);
+  const [deleteAssetTarget, setDeleteAssetTarget] = useState<StudioAsset | null>(null);
 
   const openCreate = () => {
     setModalMode("create");
@@ -119,11 +122,11 @@ export function StudioSidebar({
                 const active = viewMode === "canvas" && activeAssetId === item.id;
                 const thumbUrl = resolveAssetUrl(item.thumbPath ?? item.filePath);
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className="group relative">
                     <button
                       type="button"
                       onClick={() => onSelectLineageVersion(item)}
-                      className={`flex w-full items-center gap-2.5 rounded-lg border px-2 py-1.5 text-left transition cursor-pointer ${
+                      className={`flex w-full items-center gap-2.5 rounded-lg border px-2 py-1.5 pr-7 text-left transition cursor-pointer ${
                         active
                           ? "border-[var(--accent)] bg-[var(--accent-soft)]/50 text-[var(--text-primary)]"
                           : "border-transparent hover:bg-[var(--bg-muted)] text-[var(--text-secondary)]"
@@ -151,6 +154,18 @@ export function StudioSidebar({
                           {item.width} x {item.height}
                         </div>
                       </div>
+                    </button>
+                    <button
+                      type="button"
+                      title={t("common.delete")}
+                      aria-label={t("common.delete")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteAssetTarget(item);
+                      }}
+                      className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] opacity-0 transition hover:bg-red-500/15 hover:text-red-500 group-hover:opacity-100 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
                     </button>
                   </li>
                 );
@@ -346,6 +361,35 @@ export function StudioSidebar({
                   await onDeleteCollection(deleteTarget.id);
                 }
                 setDeleteTarget(null);
+              }}
+            >
+              {t("common.delete")}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete Asset Version Confirmation Modal */}
+      <Modal
+        open={deleteAssetTarget !== null}
+        title={t("studio.deleteAssetTitle")}
+        onClose={() => setDeleteAssetTarget(null)}
+        closeLabel={t("common.close")}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t("studio.deleteAssetDesc")}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setDeleteAssetTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={async () => {
+                const target = deleteAssetTarget;
+                setDeleteAssetTarget(null);
+                if (target) await onDeleteAsset(target.id);
               }}
             >
               {t("common.delete")}

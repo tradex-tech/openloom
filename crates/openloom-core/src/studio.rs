@@ -446,10 +446,55 @@ pub struct StudioEngineStatus {
 pub fn match_studio_model_profile(family_or_name: &str) -> StudioModelProfile {
     let key = family_or_name.to_ascii_lowercase();
 
+    if key.contains("qwen-image-2.1") || key.contains("qwen_image_2.1") {
+        return StudioModelProfile {
+            family: "qwen-image-2.1".to_string(),
+            role: StudioModelRole::T2i,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 20,
+            default_cfg: 6.0,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 10,
+        };
+    }
+
+    if key.contains("qwen-image-edit-2511") || key.contains("qwen_image_edit_2511") {
+        return StudioModelProfile {
+            family: "qwen-image-edit-2511".to_string(),
+            role: StudioModelRole::Edit,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 20,
+            default_cfg: 2.5,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 12,
+        };
+    }
+
     if key.contains("qwen-image-edit") || key.contains("qwen_image_edit") {
         return StudioModelProfile {
             family: "qwen-image-edit".to_string(),
             role: StudioModelRole::Edit,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 20,
+            default_cfg: 4.0,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 12,
+        };
+    }
+
+    if key.contains("qwen-image-2512") || key.contains("qwen_image_2512") {
+        return StudioModelProfile {
+            family: "qwen-image-2512".to_string(),
+            role: StudioModelRole::T2i,
             engine_kind: StudioEngineKind::SdCpp,
             default_steps: 20,
             default_cfg: 4.0,
@@ -476,12 +521,97 @@ pub fn match_studio_model_profile(family_or_name: &str) -> StudioModelProfile {
         };
     }
 
+    if key.contains("flux2-klein-4b")
+        || key.contains("flux-2-klein-4b")
+        || key.contains("flux2_klein_4b")
+    {
+        return StudioModelProfile {
+            family: "flux2-klein-4b".to_string(),
+            role: StudioModelRole::T2i,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 4,
+            default_cfg: 1.0,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 6,
+        };
+    }
+
+    if key.contains("flux2-klein-9b")
+        || key.contains("flux-2-klein-9b")
+        || key.contains("flux2_klein_9b")
+    {
+        return StudioModelProfile {
+            family: "flux2-klein-9b".to_string(),
+            role: StudioModelRole::T2i,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 4,
+            default_cfg: 1.0,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 10,
+        };
+    }
+
+    if key.contains("flux2-dev") || key.contains("flux-2-dev") || key.contains("flux2_dev") {
+        return StudioModelProfile {
+            family: "flux2-dev".to_string(),
+            role: StudioModelRole::T2i,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 20,
+            default_cfg: 1.0,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 24,
+        };
+    }
+
+    if key.contains("kontext") {
+        return StudioModelProfile {
+            family: "flux1-kontext-dev".to_string(),
+            role: StudioModelRole::Edit,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 20,
+            default_cfg: 1.0,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 10,
+        };
+    }
+
     if key.contains("flux") && key.contains("schnell") {
         return StudioModelProfile {
             family: "flux1-schnell".to_string(),
             role: StudioModelRole::T2i,
             engine_kind: StudioEngineKind::SdCpp,
             default_steps: 4,
+            default_cfg: 1.0,
+            default_width: 1024,
+            default_height: 1024,
+            supports_negative_prompt: false,
+            default_sampler: "euler".to_string(),
+            recommended_vram_gb: 10,
+        };
+    }
+
+    if key.contains("flux1-dev")
+        || key.contains("flux1_dev")
+        || key.contains("flux-1-dev")
+        || key.contains("flux.1-dev")
+    {
+        return StudioModelProfile {
+            family: "flux1-dev".to_string(),
+            role: StudioModelRole::T2i,
+            engine_kind: StudioEngineKind::SdCpp,
+            default_steps: 20,
             default_cfg: 1.0,
             default_width: 1024,
             default_height: 1024,
@@ -873,6 +1003,43 @@ mod tests {
         assert_eq!(qwen_edit.default_steps, 20);
         assert!((qwen_edit.default_cfg - 4.0).abs() < 0.01);
         assert!(!qwen_edit.supports_negative_prompt);
+
+        let qwen21 = match_studio_model_profile("qwen_image_2.1-Q4_K.gguf");
+        assert_eq!(qwen21.family, "qwen-image-2.1");
+        assert_eq!(qwen21.role, StudioModelRole::T2i);
+        assert!((qwen21.default_cfg - 6.0).abs() < 0.01);
+
+        let qwen_edit_2511 = match_studio_model_profile("qwen-image-edit-2511-Q4_K_M.gguf");
+        assert_eq!(qwen_edit_2511.family, "qwen-image-edit-2511");
+        assert_eq!(qwen_edit_2511.role, StudioModelRole::Edit);
+        assert!((qwen_edit_2511.default_cfg - 2.5).abs() < 0.01);
+
+        let qwen_2512 = match_studio_model_profile("qwen-image-2512-Q4_K_M.gguf");
+        assert_eq!(qwen_2512.family, "qwen-image-2512");
+        assert_eq!(qwen_2512.role, StudioModelRole::T2i);
+
+        let f2_4b = match_studio_model_profile("flux-2-klein-4b-Q4_K_M.gguf");
+        assert_eq!(f2_4b.family, "flux2-klein-4b");
+        assert_eq!(f2_4b.default_steps, 4);
+        assert_eq!(f2_4b.recommended_vram_gb, 6);
+
+        let f2_9b = match_studio_model_profile("flux-2-klein-9b-Q4_K_M.gguf");
+        assert_eq!(f2_9b.family, "flux2-klein-9b");
+        assert_eq!(f2_9b.default_steps, 4);
+
+        let f2_dev = match_studio_model_profile("flux2-dev-Q4_K_S.gguf");
+        assert_eq!(f2_dev.family, "flux2-dev");
+        assert_eq!(f2_dev.default_steps, 20);
+        assert_eq!(f2_dev.recommended_vram_gb, 24);
+
+        let kontext = match_studio_model_profile("flux1-kontext-dev-Q4_K_S.gguf");
+        assert_eq!(kontext.family, "flux1-kontext-dev");
+        assert_eq!(kontext.role, StudioModelRole::Edit);
+
+        let f1_dev = match_studio_model_profile("flux1-dev-Q4_K_S.gguf");
+        assert_eq!(f1_dev.family, "flux1-dev");
+        assert_eq!(f1_dev.role, StudioModelRole::T2i);
+        assert_eq!(f1_dev.default_steps, 20);
 
         let z_turbo = match_studio_model_profile("Z-Image-Turbo-Q4_K_M.gguf");
         assert_eq!(z_turbo.family, "z-image-turbo");

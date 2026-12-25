@@ -31,6 +31,11 @@ export interface ActiveStudioJob {
   totalSteps: number;
   itemIndex?: number;
   itemTotal?: number;
+  startedAtMs?: number;
+  modelLabel?: string;
+  promptPreview?: string;
+  width?: number;
+  height?: number;
 }
 
 export interface StudioModelPresetOption {
@@ -43,6 +48,70 @@ export interface StudioModelPresetOption {
 }
 
 export const STUDIO_MODEL_PRESETS: ReadonlyArray<StudioModelPresetOption> = [
+  {
+    family: "qwen-image-2.1",
+    label: "Qwen-Image-2.1",
+    steps: 20,
+    cfg: 4.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
+  {
+    family: "qwen-image-edit-2511",
+    label: "Qwen-Image-Edit 2511",
+    steps: 20,
+    cfg: 4.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
+  {
+    family: "qwen-image-2512",
+    label: "Qwen-Image 2512",
+    steps: 20,
+    cfg: 4.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
+  {
+    family: "flux2-klein-4b",
+    label: "FLUX.2 [klein] 4B",
+    steps: 4,
+    cfg: 1.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
+  {
+    family: "flux2-klein-9b",
+    label: "FLUX.2 [klein] 9B",
+    steps: 4,
+    cfg: 1.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
+  {
+    family: "flux2-dev",
+    label: "FLUX.2 [dev]",
+    steps: 20,
+    cfg: 1.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
+  {
+    family: "flux1-kontext-dev",
+    label: "FLUX.1 Kontext [dev]",
+    steps: 20,
+    cfg: 1.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
+  {
+    family: "flux1-dev",
+    label: "FLUX.1 [dev]",
+    steps: 20,
+    cfg: 1.0,
+    sampler: "euler",
+    supportsNegative: false,
+  },
   {
     family: "qwen-image",
     label: "Qwen-Image",
@@ -93,6 +162,22 @@ export const STUDIO_MODEL_PRESETS: ReadonlyArray<StudioModelPresetOption> = [
   },
 ];
 
+export type StudioPromptSubmitMode = "generate" | "edit";
+
+export function isInstructionEditFamily(family: string, role?: string): boolean {
+  const f = family.toLowerCase();
+  return (
+    role === "edit" ||
+    f.includes("qwen-image-edit") ||
+    f.includes("qwen_image_edit") ||
+    f.includes("qwen-image-2.1") ||
+    f.includes("qwen_image_2.1") ||
+    f.includes("flux2") ||
+    f.includes("flux-2") ||
+    f.includes("kontext")
+  );
+}
+
 interface StudioState {
   viewMode: StudioViewMode;
   libraryScope: string; // "all" | "inbox" | "favorites" | collectionId
@@ -110,6 +195,7 @@ interface StudioState {
   loading: boolean;
 
   activeAsset: StudioAsset | null;
+  sessionAssets: StudioAsset[];
   compareBeforeAsset: StudioAsset | null;
   compareEnabled: boolean;
   lineage: StudioAsset[];
@@ -117,6 +203,7 @@ interface StudioState {
   inspectedLineage: StudioAsset[];
 
   activeTool: StudioActiveTool;
+  promptMode: StudioPromptSubmitMode;
   pendingMaskBase64: string | null;
   pendingOutpaint: OutpaintSpec | null;
   cutoutBg: string;
@@ -160,10 +247,13 @@ interface StudioState {
   setLibraryTagFilter: (tag: string | null) => Promise<void>;
 
   newCanvas: () => void;
+  backToCanvas: () => void;
   openAssetInCanvas: (asset: StudioAsset) => Promise<void>;
+  selectSessionAsset: (asset: StudioAsset) => Promise<void>;
   selectLineageVersion: (asset: StudioAsset) => void;
   setCompareEnabled: (enabled: boolean) => void;
   setActiveTool: (tool: StudioActiveTool) => void;
+  setPromptMode: (mode: StudioPromptSubmitMode) => void;
   setPendingMaskBase64: (mask: string | null) => void;
   setPendingOutpaint: (spec: OutpaintSpec | null) => void;
   setCutoutBg: (bg: string) => void;
@@ -257,6 +347,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   loading: false,
 
   activeAsset: null,
+  sessionAssets: [],
   compareBeforeAsset: null,
   compareEnabled: false,
   lineage: [],
@@ -264,6 +355,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   inspectedLineage: [],
 
   activeTool: "none",
+  promptMode: "generate",
   pendingMaskBase64: null,
   pendingOutpaint: null,
   cutoutBg: "checkerboard",
@@ -312,30 +404,48 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     if (!isTauriRuntime()) return () => {};
     const unlisteners = await Promise.all([
       tauriClient.onStudioJobProgress((p) => {
-        set({
-          activeJob: {
-            jobId: p.jobId,
-            batchId: p.batchId,
-            phase: p.phase,
-            percent: p.percent,
-            currentStep: p.currentStep,
-            totalSteps: p.totalSteps,
-            itemIndex: p.itemIndex,
-            itemTotal: p.itemTotal,
-          },
+        set((state) => {
+          const prev = state.activeJob?.jobId === p.jobId ? state.activeJob : null;
+          return {
+            activeJob: {
+              jobId: p.jobId,
+              batchId: p.batchId ?? prev?.batchId,
+              phase: p.phase,
+              percent: p.percent,
+              currentStep: p.currentStep || prev?.currentStep || 0,
+              totalSteps: p.totalSteps || prev?.totalSteps || 0,
+              itemIndex: p.itemIndex ?? prev?.itemIndex,
+              itemTotal: p.itemTotal ?? prev?.itemTotal,
+              startedAtMs: prev?.startedAtMs ?? Date.now(),
+              modelLabel: prev?.modelLabel,
+              promptPreview: prev?.promptPreview,
+              width: prev?.width,
+              height: prev?.height,
+            },
+          };
         });
       }),
       tauriClient.onStudioJobDone((payload) => {
         const current = get().activeAsset;
-        const created = payload.assets[0];
+        const createdList = payload.assets;
+        const created = createdList[0];
         if (created) {
+          const wasEdit = get().promptMode === "edit" || get().activeTool !== "none";
+          const nextSession = [...get().sessionAssets];
+          for (const asset of createdList) {
+            if (!nextSession.some((item) => item.id === asset.id)) {
+              nextSession.push(asset);
+            }
+          }
           set({
             activeJob: null,
-            compareBeforeAsset: current,
+            sessionAssets: nextSession,
+            compareBeforeAsset: wasEdit ? current : null,
             activeAsset: created,
-            compareEnabled: current !== null,
+            compareEnabled: wasEdit && current !== null,
             activeTool: "none",
             pendingMaskBase64: null,
+            promptMode: wasEdit ? "edit" : "generate",
           });
           void tauriClient
             .studioGetLineage(created.rootAssetId)
@@ -387,12 +497,14 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     if (!isTauriRuntime()) return;
     const list = await tauriClient.studioListModels();
     const curFam = get().selectedModelFamily;
+    const usable = list.filter(
+      (m) => m.role === "t2i" || m.role === "edit" || m.role === "inpaint",
+    );
+    const pool = usable.length > 0 ? usable : list;
     set({ installedModels: list });
-    if (list.length > 0 && !list.some((m) => m.family === curFam || m.id === curFam)) {
-      const firstGen = list.find((m) => m.role === "t2i" || m.role === "edit");
-      if (firstGen) {
-        get().selectModelFamily(firstGen.family);
-      }
+    if (pool.length > 0 && !pool.some((m) => m.family === curFam || m.id === curFam)) {
+      const firstGen = pool.find((m) => m.role === "t2i" || m.role === "edit") ?? pool[0];
+      get().selectModelFamily(firstGen.family);
     }
   },
 
@@ -450,22 +562,30 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     set({
       viewMode: "canvas",
       activeAsset: null,
+      sessionAssets: [],
       compareBeforeAsset: null,
       compareEnabled: false,
       lineage: [],
       activeTool: "none",
+      promptMode: "generate",
       pendingMaskBase64: null,
       lastError: null,
     }),
 
+  backToCanvas: () => set({ viewMode: "canvas" }),
+
   openAssetInCanvas: async (asset) => {
-    set({
+    set((s) => ({
       viewMode: "canvas",
       activeAsset: asset,
+      sessionAssets: s.sessionAssets.some((a) => a.id === asset.id)
+        ? s.sessionAssets
+        : [...s.sessionAssets, asset],
       activeTool: "none",
+      promptMode: "edit",
       pendingMaskBase64: null,
       lastError: null,
-    });
+    }));
     if (!isTauriRuntime()) return;
     try {
       const lin = await tauriClient.studioGetLineage(asset.rootAssetId);
@@ -482,12 +602,33 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     }
   },
 
+  selectSessionAsset: async (asset) => {
+    set({
+      viewMode: "canvas",
+      activeAsset: asset,
+      activeTool: "none",
+      pendingMaskBase64: null,
+      lastError: null,
+    });
+    if (!isTauriRuntime()) return;
+    try {
+      const lin = await tauriClient.studioGetLineage(asset.rootAssetId);
+      const parent = asset.parentAssetId
+        ? lin.find((a) => a.id === asset.parentAssetId) ?? null
+        : null;
+      set({ lineage: lin, compareBeforeAsset: parent, compareEnabled: false });
+    } catch {
+      set({ lineage: [asset], compareBeforeAsset: null, compareEnabled: false });
+    }
+  },
+
   selectLineageVersion: (asset) => {
     const lin = get().lineage;
     const parent = asset.parentAssetId
       ? lin.find((a) => a.id === asset.parentAssetId) ?? null
       : null;
     set({
+      viewMode: "canvas",
       activeAsset: asset,
       compareBeforeAsset: parent,
       compareEnabled: false,
@@ -498,10 +639,12 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setCompareEnabled: (enabled) => set({ compareEnabled: enabled }),
   setActiveTool: (tool) =>
-    set({
+    set((s) => ({
       activeTool: tool,
-      pendingMaskBase64: tool === "annotate" ? get().pendingMaskBase64 : null,
-    }),
+      promptMode: tool === "annotate" || tool === "outpaint" ? "edit" : s.promptMode,
+      pendingMaskBase64: tool === "annotate" ? s.pendingMaskBase64 : null,
+    })),
+  setPromptMode: (promptMode) => set({ promptMode }),
   setPendingMaskBase64: (mask) => set({ pendingMaskBase64: mask }),
   setPendingOutpaint: (spec) => set({ pendingOutpaint: spec }),
   setCutoutBg: (bg) => set({ cutoutBg: bg }),
@@ -723,10 +866,33 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   deleteAsset: async (assetId, deleteFile = true) => {
     try {
       await tauriClient.studioDeleteAsset(assetId, deleteFile);
-      if (get().activeAsset?.id === assetId) {
-        get().newCanvas();
+      const prev = get();
+      const nextSession = prev.sessionAssets.filter((a) => a.id !== assetId);
+      const nextLineage = prev.lineage.filter((a) => a.id !== assetId);
+      if (prev.activeAsset?.id === assetId) {
+        const fallback =
+          nextLineage.length > 0
+            ? nextLineage[nextLineage.length - 1]
+            : nextSession.length > 0
+              ? nextSession[nextSession.length - 1]
+              : null;
+        set({
+          activeAsset: fallback,
+          sessionAssets: nextSession,
+          lineage: fallback && nextLineage.some((a) => a.id === fallback.id) ? nextLineage : fallback ? [fallback] : [],
+          compareBeforeAsset: null,
+          compareEnabled: false,
+          activeTool: "none",
+          pendingMaskBase64: null,
+          promptMode: fallback ? prev.promptMode : "generate",
+        });
+      } else {
+        set({
+          sessionAssets: nextSession,
+          lineage: nextLineage,
+        });
       }
-      if (get().inspectedAsset?.id === assetId) {
+      if (prev.inspectedAsset?.id === assetId) {
         set({ inspectedAsset: null, inspectedLineage: [] });
       }
       await Promise.all([
@@ -907,10 +1073,15 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       set({
         activeJob: {
           jobId,
-          phase: "generating",
-          percent: 1,
+          phase: "loading_model",
+          percent: 5,
           currentStep: 0,
           totalSteps: s.steps,
+          startedAtMs: Date.now(),
+          modelLabel: matched.displayName,
+          promptPreview: trimmed,
+          width: s.width,
+          height: s.height,
         },
       });
     } catch (err) {
@@ -959,10 +1130,15 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       set({
         activeJob: {
           jobId,
-          phase: "generating",
-          percent: 1,
+          phase: "loading_model",
+          percent: 5,
           currentStep: 0,
           totalSteps: s.steps,
+          startedAtMs: Date.now(),
+          modelLabel: matched.displayName,
+          promptPreview: s.prompt.trim(),
+          width: opts?.outpaint?.targetWidth ?? current.width,
+          height: opts?.outpaint?.targetHeight ?? current.height,
         },
       });
     } catch (err) {

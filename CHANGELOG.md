@@ -5,6 +5,35 @@ All notable changes to OpenLoom are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-25
+
+**Expanded Image Ecosystem, Normalized Model Hub & Studio Polish**: grows the Studio Catalog and live LMArena Image & Edit rankings board from 3 to **11 ungated, verified open-weight models** (14 Studio catalog kits), normalizes the Model Hub across domains, adds resumable Studio download startup hydration with full disk cleanup, and delivers live `sd-cli` progress & smarter GPU offloading.
+
+### Added
+- **8 New Verified Studio & LMArena Image/Edit Models (11 ranked total, 14 catalog kits)**:
+  - `Qwen-Image-2.1` (Q4_K + Qwen3-VL-8B + mmproj + isolated v2.1 VAE)
+  - `Qwen-Image-Edit (2511)` & `Qwen-Image (2512)` (reuse existing shared Qwen2.5-VL & VAE pool)
+  - `FLUX.2 [klein] 4B` (Apache-2.0, 4-step, shares `Qwen3-4B` with Z-Image-Turbo) & `FLUX.2 [klein] 9B` (4-step, shares FLUX.2 VAE)
+  - `FLUX.2 [dev]` (flagship dual-role model with Mistral Small 3.2 & FLUX.2 VAE)
+  - `FLUX.1 Kontext [dev]` & `FLUX.1 [dev]` (reuse existing shared FLUX.1 companion pool)
+  - Existing unranked Studio kits (`FLUX.1-schnell`, `SDXL 1.0`, `SDXL-Turbo`) remain inline at the bottom of the rankings table (`Classic` badge, `—` scores).
+- **Dual-Role Instruction Editing**: `Qwen-Image-2.1` and all `FLUX.2` models route reference-image instructions through `-r` inside Studio editing.
+- **Normalized Model Hub UI & Unified Download Lifecycle**:
+  - Shared `EngineStatusToolbar` across both **LLM (`llama.cpp`)** and **Image & Edit (`stable-diffusion.cpp`)** Local Library tabs, with matching installed-model card headers.
+  - Unified `DownloadQueue` row renderer across both domains with full lifecycle parity: **Pause / Resume / Cancel / Remove**, plus a 1-click **Clear Finished** button.
+  - Unified 8-column `ModelRankingsBoard` geometry across both domains and **Active Download Status Sync (`downloadMatch.tsx`)** across Rankings, Remote Search, and Pre-Flight Preview modal (`Downloading %` / `Paused` / `View in Queue`).
+- **Resumable Studio Startup Hydration & Full Temp Cleanup**:
+  - Automatically restores unfinished Studio catalog and remote image downloads (via `.part.meta.json` & `.openloom_remote.json`) into the Download Queue as `Paused` after restarting OpenLoom.
+  - Cancel / Remove cleans up `.part`, `.part.meta.json`, multi-shard LLM partials, incomplete primary files, empty folders, and unreferenced shared companions.
+- **Studio UX Upgrades**:
+  - Aspect-ratio proportional `GeneratingStage` preview replacing the empty canvas while generating, with model label, resolution, phase, step count, live elapsed timer, and Cancel button.
+  - Locked prompt bar controls while a generation job is running, installed-only model dropdown (plus `+ Download more models...`), explicit **`New Image | Edit This`** toggle with session thumbnail filmstrip, **`Back to Canvas`** button in Library, and quick **Delete** actions on Canvas, Version History sidebar, and Library cards.
+
+### Fixed
+- **Live `sd-cli` Progress Streaming**: Parses both `\r` and `\n` output segments so step progress (`1/8..8/8`) and phases (`Loading model` -> `Generating` -> `Decoding VAE`) update in real time instead of stalling on carriage-return progress bars.
+- **Smart GPU-Budget `--offload-to-cpu`**: Keeps compact LLM-encoded diffusion models (`Z-Image-Turbo`, `FLUX.2 [klein] 4B`, `Qwen-Image-2.1`) 100% GPU-accelerated on 16 GiB+ Arc/iGPU UMA while still automatically enabling `--offload-to-cpu` for 18+ GiB models.
+- **Exact Image Installed Detection**: `match_installed_image` no longer lets `qwen-image` falsely match `qwen-image-2.1`, `qwen-image-2512`, or `qwen-image-edit`.
+
 ## [0.2.1] - 2026-12-25
 
 **Best Models for Your PC**: hardware-aware LLM & Image model rankings directly inside `Models -> Discover` with zero telemetry and automatic static JSON sync.

@@ -24,7 +24,8 @@ use crate::studio::image_ops::{
     prepare_outpaint_canvas, restore_outpaint_center,
 };
 use crate::studio::sdcpp::{
-    find_sdcpp_binary, install_sdcpp_release, resolve_sdcpp_dir, run_sdcpp_cli, SdCppInvocation,
+    find_sdcpp_binary, install_sdcpp_release, resolve_sdcpp_dir, run_sdcpp_cli,
+    should_offload_to_cpu, SdCppInvocation,
 };
 
 pub const AUTO_OUTPAINT_PROMPT: &str =
@@ -35,6 +36,10 @@ pub fn is_instruction_edit_model(model: &StudioModelRecord) -> bool {
     model.role == StudioModelRole::Edit
         || fam.contains("qwen-image-edit")
         || fam.contains("qwen_image_edit")
+        || fam.contains("qwen-image-2.1")
+        || fam.contains("qwen_image_2.1")
+        || fam.contains("flux2")
+        || fam.contains("flux-2")
         || fam.contains("kontext")
 }
 
@@ -108,6 +113,7 @@ pub fn build_edit_invocation(
         reference_images,
         output_path,
         flash_attention: true,
+        offload_to_cpu: comp.contains_key("llm"),
     }
 }
 
@@ -194,11 +200,15 @@ pub async fn run_edit_image(
         .acquire_heavy_studio_slot(auto_unload, Arc::clone(sink))
         .await?;
 
+    let hw_snap = create_hardware_probe().snapshot().await.ok();
     let sdcpp_dir = resolve_sdcpp_dir();
     let binary = match find_sdcpp_binary(&sdcpp_dir) {
         Some(b) => b,
         None => {
-            let hw = create_hardware_probe().snapshot().await?;
+            let hw = match &hw_snap {
+                Some(h) => h.clone(),
+                None => create_hardware_probe().snapshot().await?,
+            };
             let status =
                 install_sdcpp_release(&sdcpp_dir, hw.recommended_backend, job_id, sink).await?;
             PathBuf::from(status.binary_path.ok_or_else(|| {
@@ -245,7 +255,7 @@ pub async fn run_edit_image(
             mask.save_with_format(&mask_path, ImageFormat::Png)
                 .map_err(|e| AppError::Io(e.to_string()))?;
 
-            let inv = build_edit_invocation(
+            let mut inv = build_edit_invocation(
                 &model,
                 &prompt,
                 req.negative_prompt.clone(),
@@ -259,6 +269,11 @@ pub async fn run_edit_image(
                 cfg_scale,
                 1.0,
                 seed,
+            );
+            inv.offload_to_cpu = should_offload_to_cpu(
+                inv.llm_path.is_some(),
+                model.total_size_bytes,
+                hw_snap.as_ref(),
             );
             run_sdcpp_cli(&binary, &inv, cancel, job_id, 1, 1, sink).await?;
 
@@ -301,7 +316,7 @@ pub async fn run_edit_image(
                 .save_with_format(&roi_mask_path, ImageFormat::Png)
                 .map_err(|e| AppError::Io(e.to_string()))?;
 
-            let inv = build_edit_invocation(
+            let mut inv = build_edit_invocation(
                 &model,
                 &prompt,
                 req.negative_prompt.clone(),
@@ -315,6 +330,11 @@ pub async fn run_edit_image(
                 cfg_scale,
                 denoise,
                 seed,
+            );
+            inv.offload_to_cpu = should_offload_to_cpu(
+                inv.llm_path.is_some(),
+                model.total_size_bytes,
+                hw_snap.as_ref(),
             );
             run_sdcpp_cli(&binary, &inv, cancel, job_id, 1, 1, sink).await?;
 
@@ -338,7 +358,7 @@ pub async fn run_edit_image(
             });
             Ok((composited, StudioOperation::Inpaint, params))
         } else {
-            let inv = build_edit_invocation(
+            let mut inv = build_edit_invocation(
                 &model,
                 &prompt,
                 req.negative_prompt.clone(),
@@ -352,6 +372,11 @@ pub async fn run_edit_image(
                 cfg_scale,
                 denoise,
                 seed,
+            );
+            inv.offload_to_cpu = should_offload_to_cpu(
+                inv.llm_path.is_some(),
+                model.total_size_bytes,
+                hw_snap.as_ref(),
             );
             run_sdcpp_cli(&binary, &inv, cancel, job_id, 1, 1, sink).await?;
 
@@ -608,5 +633,32 @@ mod tests {
         }
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn dual_role_instruction_edit_families_are_recognized() {
+        for (fam, role) in [
+            ("qwen-image-2.1", StudioModelRole::T2i),
+            ("qwen-image-edit-2511", StudioModelRole::Edit),
+            ("flux2-klein-4b", StudioModelRole::T2i),
+            ("flux2-klein-9b", StudioModelRole::T2i),
+            ("flux2-dev", StudioModelRole::T2i),
+            ("flux1-kontext-dev", StudioModelRole::Edit),
+        ] {
+            let rec = StudioModelRecord {
+                id: fam.to_string(),
+                display_name: fam.to_string(),
+                family: fam.to_string(),
+                role,
+                engine_kind: openloom_core::StudioEngineKind::SdCpp,
+                source_type: openloom_core::StudioModelSource::Downloaded,
+                primary_path: format!("C:/m/{fam}.gguf"),
+                components_json: "{}".to_string(),
+                total_size_bytes: 1,
+                quant_label: Some("Q4_K_M".to_string()),
+                created_at_ms: 0,
+            };
+            assert!(is_instruction_edit_model(&rec), "expected {fam} to support instruction edit");
+        }
     }
 }

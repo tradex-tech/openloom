@@ -8,18 +8,27 @@ import { InfoTooltip } from "@/core/components/InfoTooltip";
 import { ArchBadge, HelpIconTooltip, QuantBadge } from "@/core/components/QuantBadge";
 import { formatGiB, ratingBadgeClass } from "@/core/components/format";
 import { isAppErrorPayload, tauriClient } from "@/core/ipc/tauriClient";
-import type { MirrorId, RemoteModelResult } from "@/core/types/ipc";
+import type { DownloadTask, MirrorId, RemoteModelResult } from "@/core/types/ipc";
 import { useAppStore } from "@/features/settings/useAppStore";
+import { ActiveDownloadButton, findActiveLlmTask } from "./downloadMatch";
 import { LlmRankingsBoard } from "./ModelRankingsBoard";
 import { basenameOf, formatDownloads, groupRemoteResultsByRepo } from "./groupResults";
 
 interface RemoteSearchProps {
+  activeDownloads?: DownloadTask[];
+  onGoToDownloads?: () => void;
   onPreview: (item: RemoteModelResult) => void;
   onDownload: (item: RemoteModelResult) => void;
   onLaunchModel?: (modelId: string) => void;
 }
 
-export function RemoteSearch({ onPreview, onDownload, onLaunchModel }: RemoteSearchProps) {
+export function RemoteSearch({
+  activeDownloads = [],
+  onGoToDownloads,
+  onPreview,
+  onDownload,
+  onLaunchModel,
+}: RemoteSearchProps) {
   const { t } = useTranslation();
   const defaultMirror = useAppStore((s) => s.defaultMirror);
 
@@ -167,10 +176,18 @@ export function RemoteSearch({ onPreview, onDownload, onLaunchModel }: RemoteSea
             <Eye className="h-3.5 w-3.5" />
             {t("models.preflightShort")}
           </Button>
-          <Button variant="primary" size="sm" onClick={() => onDownload(item)}>
-            <Download className="h-3.5 w-3.5" />
-            {t("common.download")}
-          </Button>
+          {(() => {
+            const active = findActiveLlmTask(activeDownloads, item.repoId, item.filename);
+            if (active && onGoToDownloads) {
+              return <ActiveDownloadButton state={active} onClick={onGoToDownloads} />;
+            }
+            return (
+              <Button variant="primary" size="sm" onClick={() => onDownload(item)}>
+                <Download className="h-3.5 w-3.5" />
+                {t("common.download")}
+              </Button>
+            );
+          })()}
         </div>
       </td>
     </tr>
@@ -269,6 +286,8 @@ export function RemoteSearch({ onPreview, onDownload, onLaunchModel }: RemoteSea
         {!hasSearched ? (
           <LlmRankingsBoard
             mirror={mirror}
+            activeDownloads={activeDownloads}
+            onGoToDownloads={onGoToDownloads}
             onPreview={onPreview}
             onDownload={onDownload}
             onLaunchModel={onLaunchModel}

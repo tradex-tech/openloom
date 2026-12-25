@@ -17,7 +17,8 @@ use crate::hardware::create_hardware_probe;
 use crate::store::Store;
 use crate::studio::batch::StudioService;
 use crate::studio::sdcpp::{
-    find_sdcpp_binary, install_sdcpp_release, resolve_sdcpp_dir, run_sdcpp_cli, SdCppInvocation,
+    find_sdcpp_binary, install_sdcpp_release, resolve_sdcpp_dir, run_sdcpp_cli,
+    should_offload_to_cpu, SdCppInvocation,
 };
 
 /// Parses component paths stored in `StudioModelRecord.components_json`.
@@ -83,6 +84,13 @@ pub async fn run_generate_image(
         .get("is_modular")
         .map(|v| v == "true")
         .unwrap_or_else(|| model.primary_path.to_ascii_lowercase().ends_with(".gguf"));
+
+    let hw_snap = create_hardware_probe().snapshot().await.ok();
+    let offload_to_cpu = should_offload_to_cpu(
+        comp.contains_key("llm"),
+        model.total_size_bytes,
+        hw_snap.as_ref(),
+    );
 
     let steps = req.steps.unwrap_or(profile.default_steps).max(1);
     let cfg_scale = req.cfg_scale.unwrap_or(profile.default_cfg);
@@ -152,6 +160,7 @@ pub async fn run_generate_image(
             reference_images: vec![],
             output_path: tmp_out.clone(),
             flash_attention: true,
+            offload_to_cpu,
         };
 
         run_sdcpp_cli(

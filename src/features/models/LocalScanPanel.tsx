@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, FolderPlus, HardDrive, Play, Radar, Trash2 } from "lucide-react";
+import {
+  Download,
+  FolderPlus,
+  FolderSearch,
+  HardDrive,
+  Play,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { Badge } from "@/core/components/Badge";
 import { Button } from "@/core/components/Button";
 import { Card } from "@/core/components/Card";
@@ -9,7 +17,22 @@ import { Modal } from "@/core/components/Modal";
 import { ArchBadge, HelpIconTooltip, QuantBadge } from "@/core/components/QuantBadge";
 import { formatGiB } from "@/core/components/format";
 import { isAppErrorPayload, tauriClient } from "@/core/ipc/tauriClient";
-import type { ModelDirectory, ModelRecord, ScanSummary } from "@/core/types/ipc";
+import type {
+  BackendKind,
+  EngineRecord,
+  ModelDirectory,
+  ModelRecord,
+  ScanSummary,
+} from "@/core/types/ipc";
+import { isTauriRuntime } from "@/features/studio/studioUtils";
+import { EngineStatusToolbar } from "./EngineStatusToolbar";
+
+interface EngineInstallProgressEvent {
+  releaseId: string;
+  downloadedBytes: number;
+  totalBytes: number;
+  phase: string;
+}
 
 interface LocalScanPanelProps {
   onSelectModelToLaunch: (modelId: string) => void;
@@ -17,23 +40,35 @@ interface LocalScanPanelProps {
 
 export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
   const { t } = useTranslation();
+  const [engines, setEngines] = useState<EngineRecord[]>([]);
+  const [recBackend, setRecBackend] = useState<BackendKind>("vulkan");
   const [dirs, setDirs] = useState<ModelDirectory[]>([]);
   const [models, setModels] = useState<ModelRecord[]>([]);
-  const [dirInput, setDirInput] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [installingEngine, setInstallingEngine] = useState(false);
+  const [installProgress, setInstallProgress] = useState<{ label: string; percent: number } | null>(
+    null,
+  );
   const [summary, setSummary] = useState<ScanSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ModelRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const activeEngine = engines.find((e) => e.isActive) ?? engines[0] ?? null;
+
   const loadData = useCallback(async () => {
+    if (!isTauriRuntime()) return;
     try {
-      const [d, m] = await Promise.all([
+      const [d, m, engList, hw] = await Promise.all([
         tauriClient.listModelDirectories(),
         tauriClient.listModels(),
+        tauriClient.listEngines(),
+        tauriClient.getHardwareSnapshot(),
       ]);
       setDirs(d);
       setModels(m);
+      setEngines(engList);
+      setRecBackend(hw.recommendedBackend);
     } catch {
       // ignore outside Tauri
     }
@@ -41,37 +76,63 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
 
   useEffect(() => {
     void loadData();
-    let unlisten: (() => void) | undefined;
+    if (!isTauriRuntime()) return undefined;
+    let unlistenModels: (() => void) | undefined;
+    let unlistenProgress: (() => void) | undefined;
     void tauriClient
       .listen("hub://models-updated", () => {
         void loadData();
       })
       .then((fn) => {
-        unlisten = fn;
+        unlistenModels = fn;
+      });
+    void tauriClient
+      .listen<EngineInstallProgressEvent>("engine://install-progress", (evt) => {
+        const pct =
+          evt.totalBytes > 0 ? Math.min(99, (evt.downloadedBytes / evt.totalBytes) * 100) : 0;
+        const label =
+          evt.phase === "extracting"
+            ? t("studio.job.phase.extracting")
+            : evt.phase === "verifying"
+              ? t("common.loading")
+              : "llama.cpp";
+        setInstallProgress({ label, percent: evt.phase === "extracting" ? 90 : pct });
+      })
+      .then((fn) => {
+        unlistenProgress = fn;
       });
     return () => {
-      unlisten?.();
+      unlistenModels?.();
+      unlistenProgress?.();
     };
-  }, [loadData]);
+  }, [loadData, t]);
 
-  const handleBrowseDir = async () => {
+  const handleScanAll = async () => {
+    setScanning(true);
+    setError(null);
     try {
-      const selected = await openDialog({ directory: true, multiple: false });
-      if (typeof selected === "string" && selected.trim()) {
-        setDirInput(selected);
-      }
-    } catch {
-      // dialog cancelled or outside Tauri
+      const res = await tauriClient.scanModels(true);
+      setSummary(res);
+      setModels(await tauriClient.listModels());
+    } catch (err) {
+      setError(
+        isAppErrorPayload(err)
+          ? t(`errors.${err.code}`, { defaultValue: err.message })
+          : t("errors.ERR_INTERNAL"),
+      );
+    } finally {
+      setScanning(false);
     }
   };
 
-  const handleAddDir = async () => {
-    if (!dirInput.trim()) return;
-    setError(null);
+  const handleAddDirectory = async () => {
     try {
-      await tauriClient.addModelDirectory(dirInput.trim());
-      setDirInput("");
+      const selected = await openDialog({ directory: true, multiple: false });
+      if (typeof selected !== "string" || !selected.trim()) return;
+      setError(null);
+      await tauriClient.addModelDirectory(selected.trim());
       await loadData();
+      await handleScanAll();
     } catch (err) {
       setError(
         isAppErrorPayload(err)
@@ -95,21 +156,52 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
     }
   };
 
-  const handleScanAll = async () => {
-    setScanning(true);
+  const handleImportZip = async () => {
+    const selected = await openDialog({
+      multiple: false,
+      filters: [{ name: "ZIP Archive", extensions: ["zip"] }],
+    });
+    if (typeof selected !== "string" || !selected) return;
     setError(null);
     try {
-      const res = await tauriClient.scanModels(true);
-      setSummary(res);
-      setModels(await tauriClient.listModels());
+      await tauriClient.importEngineZip(selected, recBackend);
+      await loadData();
     } catch (err) {
       setError(
         isAppErrorPayload(err)
           ? t(`errors.${err.code}`, { defaultValue: err.message })
           : t("errors.ERR_INTERNAL"),
       );
+    }
+  };
+
+  const handleInstallEngine = async () => {
+    setInstallingEngine(true);
+    setInstallProgress({ label: "llama.cpp", percent: 0 });
+    setError(null);
+    try {
+      const releases = await tauriClient.fetchAvailableEngineReleases("llama.cpp");
+      const picked =
+        releases.find((r) => r.backend === recBackend) ??
+        releases.find((r) => r.backend === "vulkan") ??
+        releases.find((r) => r.backend === "cpu") ??
+        releases[0];
+      if (!picked) {
+        throw new Error(t("studio.models.engineNotInstalled"));
+      }
+      await tauriClient.installEngine(picked.releaseId, picked.backend);
+      await loadData();
+    } catch (err) {
+      setError(
+        isAppErrorPayload(err)
+          ? t(`errors.${err.code}`, { defaultValue: err.message })
+          : err instanceof Error
+            ? err.message
+            : t("errors.ERR_NETWORK"),
+      );
     } finally {
-      setScanning(false);
+      setInstallingEngine(false);
+      setInstallProgress(null);
     }
   };
 
@@ -134,29 +226,51 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
 
   return (
     <div className="space-y-4">
-      <Card className="space-y-3 p-4">
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="text"
-            value={dirInput}
-            onChange={(e) => setDirInput(e.target.value)}
-            placeholder={t("models.addDirPlaceholder")}
-            className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
-          />
-          <Button onClick={() => void handleBrowseDir()}>
-            <FolderOpen className="h-4 w-4" />
-            {t("common.browse")}
-          </Button>
-          <Button onClick={() => void handleAddDir()}>
-            <FolderPlus className="h-4 w-4" />
-            {t("models.addDir")}
-          </Button>
-          <Button variant="primary" onClick={() => void handleScanAll()} disabled={scanning}>
-            <Radar className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? t("models.scanning") : t("models.scanAll")}
-          </Button>
-        </div>
-
+      <EngineStatusToolbar
+        engineName="llama.cpp"
+        installed={Boolean(activeEngine)}
+        statusText={
+          activeEngine
+            ? `${activeEngine.version} (${activeEngine.backend})`
+            : t("studio.models.engineNotInstalled")
+        }
+        description={t("models.engineDesc")}
+        installProgress={installingEngine ? installProgress : null}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={scanning}
+              onClick={() => void handleScanAll()}
+            >
+              <FolderSearch className="h-3.5 w-3.5" />
+              <span>{scanning ? t("models.scanning") : t("studio.models.scanLocal")}</span>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void handleAddDirectory()}>
+              <FolderPlus className="h-3.5 w-3.5" />
+              <span>{t("models.addDir")}</span>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void handleImportZip()}>
+              <Upload className="h-3.5 w-3.5" />
+              <span>{t("studio.models.importZip")}</span>
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={installingEngine}
+              onClick={() => void handleInstallEngine()}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>
+                {activeEngine
+                  ? t("studio.models.updateEngine")
+                  : t("studio.models.installEngine")}
+              </span>
+            </Button>
+          </>
+        }
+      >
         {error && (
           <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300">
             {error}
@@ -178,7 +292,9 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
         {dirs.length > 0 && (
           <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
             <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-              <span className="font-medium uppercase tracking-wider">{t("models.mountedDirs")}</span>
+              <span className="font-medium uppercase tracking-wider">
+                {t("models.mountedDirs")}
+              </span>
               <span>{t("models.removeIndexNote")}</span>
             </div>
             {dirs.map((d) => (
@@ -195,9 +311,16 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
             ))}
           </div>
         )}
-      </Card>
+      </EngineStatusToolbar>
 
       <Card className="overflow-hidden p-0!">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            {t("models.installedTitle")}
+          </h2>
+          <Badge>{models.length}</Badge>
+        </div>
+
         {models.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-5 py-12 text-center text-sm text-[var(--text-muted)]">
             <HardDrive className="h-8 w-8 opacity-40" />

@@ -18,6 +18,7 @@ import { ArchBadge, HelpIconTooltip, QuantBadge } from "@/core/components/QuantB
 import { formatGiB, ratingBadgeClass } from "@/core/components/format";
 import { tauriClient } from "@/core/ipc/tauriClient";
 import type {
+  DownloadTask,
   ExperienceRating,
   MirrorId,
   RankedImageItem,
@@ -25,8 +26,14 @@ import type {
   RankingsSnapshot,
   RemoteModelResult,
   StudioCatalogItem,
+  StudioDownloadTask,
 } from "@/core/types/ipc";
 import { isTauriRuntime } from "@/features/studio/studioUtils";
+import {
+  ActiveDownloadButton,
+  findActiveLlmTask,
+  findActiveStudioTask,
+} from "./downloadMatch";
 
 type LlmSortKey = "overall" | "coding" | "reasoning" | "lightweight";
 type ImageSortKey = "overall" | "t2i" | "edit";
@@ -138,6 +145,8 @@ function RankingsFooter({
 
 interface LlmRankingsBoardProps {
   mirror: MirrorId;
+  activeDownloads?: DownloadTask[];
+  onGoToDownloads?: () => void;
   onPreview: (item: RemoteModelResult) => void;
   onDownload: (item: RemoteModelResult) => void;
   onLaunchModel?: (modelId: string) => void;
@@ -145,6 +154,8 @@ interface LlmRankingsBoardProps {
 
 export function LlmRankingsBoard({
   mirror,
+  activeDownloads = [],
+  onGoToDownloads,
   onPreview,
   onDownload,
   onLaunchModel,
@@ -432,10 +443,28 @@ export function LlmRankingsBoard({
                             <Eye className="h-3.5 w-3.5" />
                             {t("models.preflightShort")}
                           </Button>
-                          <Button variant="primary" size="sm" onClick={() => onDownload(variant)}>
-                            <Download className="h-3.5 w-3.5" />
-                            {t("common.download")}
-                          </Button>
+                          {(() => {
+                            const active = findActiveLlmTask(
+                              activeDownloads,
+                              variant.repoId,
+                              variant.filename,
+                            );
+                            if (active && onGoToDownloads) {
+                              return (
+                                <ActiveDownloadButton state={active} onClick={onGoToDownloads} />
+                              );
+                            }
+                            return (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => onDownload(variant)}
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                {t("common.download")}
+                              </Button>
+                            );
+                          })()}
                         </div>
                       )}
                     </td>
@@ -455,12 +484,16 @@ export function LlmRankingsBoard({
 interface ImageRankingsBoardProps {
   mirror: MirrorId;
   catalog: StudioCatalogItem[];
+  activeStudioDownloads?: StudioDownloadTask[];
+  onGoToDownloads?: () => void;
   onDownloadCatalog: (item: StudioCatalogItem) => void;
 }
 
 export function ImageRankingsBoard({
   mirror,
   catalog,
+  activeStudioDownloads = [],
+  onGoToDownloads,
   onDownloadCatalog,
 }: ImageRankingsBoardProps) {
   const { t } = useTranslation();
@@ -474,6 +507,16 @@ export function ImageRankingsBoard({
     for (const c of catalog) map.set(c.id, c);
     return map;
   }, [catalog]);
+
+  const visibleClassic = useMemo(() => {
+    const rankedIds = new Set<string>();
+    for (const item of snapshot?.image ?? []) {
+      if (item.catalogId) rankedIds.add(item.catalogId);
+    }
+    return catalog.filter(
+      (c) => !rankedIds.has(c.id) && ratingMatchesScope(c.fit.rating, scope),
+    );
+  }, [catalog, snapshot, scope]);
 
   const visibleItems = useMemo<RankedImageItem[]>(() => {
     if (!snapshot) return [];
@@ -509,7 +552,7 @@ export function ImageRankingsBoard({
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">
               {t("rankings.imageTitle")}
             </h3>
-            <Badge>{visibleItems.length}</Badge>
+            <Badge>{visibleItems.length + visibleClassic.length}</Badge>
           </div>
 
           <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-[11px]">
@@ -561,7 +604,7 @@ export function ImageRankingsBoard({
       </div>
 
       <div className="overflow-x-auto">
-        {visibleItems.length === 0 ? (
+        {visibleItems.length === 0 && visibleClassic.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
             <p className="text-sm text-[var(--text-muted)]">{t("rankings.emptyScope")}</p>
             {scope === "fast_smooth" && (
@@ -571,16 +614,16 @@ export function ImageRankingsBoard({
             )}
           </div>
         ) : (
-          <table className="w-full min-w-[860px] table-fixed border-collapse text-xs">
+          <table className="w-full min-w-[920px] table-fixed border-collapse text-xs">
             <colgroup>
               <col className="w-[52px]" />
               <col />
-              <col className="w-[74px]" />
-              <col className="w-[78px]" />
-              <col className="w-[82px]" />
-              <col className="w-[100px]" />
+              <col className="w-[72px]" />
+              <col className="w-[76px]" />
+              <col className="w-[76px]" />
+              <col className="w-[178px]" />
               <col className="w-[124px]" />
-              <col className="w-[132px]" />
+              <col className="w-[144px]" />
             </colgroup>
             <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)]/55 text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
               <tr>
@@ -602,10 +645,16 @@ export function ImageRankingsBoard({
                   {t("rankings.colEdit")}
                 </th>
                 <th className="whitespace-nowrap px-3 py-2.5 text-left font-medium">
-                  {t("models.colSize")}
+                  {t("rankings.colRecommendedQuant")}
                 </th>
                 <th className="whitespace-nowrap px-3 py-2.5 text-left font-medium">
-                  {t("models.colRating")}
+                  <span className="inline-flex items-center gap-1">
+                    {t("models.colRating")}
+                    <HelpIconTooltip
+                      title={t("models.ratingHelp.headerTitle")}
+                      body={t("models.ratingHelp.headerBody")}
+                    />
+                  </span>
                 </th>
                 <th className="whitespace-nowrap px-5 py-2.5 text-right font-medium">
                   {t("models.colActions")}
@@ -645,6 +694,9 @@ export function ImageRankingsBoard({
                       </div>
                       <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
                         {item.provider}
+                        {catItem
+                          ? ` · ${catItem.components.length} ${t("studio.models.files")}`
+                          : ""}
                       </div>
                     </td>
 
@@ -669,8 +721,17 @@ export function ImageRankingsBoard({
                         <span className="text-[var(--text-muted)]">—</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-left font-mono text-xs tabular-nums text-[var(--text-secondary)]">
-                      {item.sizeBytes > 0 ? formatGiB(item.sizeBytes) : "—"}
+                    <td className="whitespace-nowrap px-3 py-3 text-left">
+                      {item.sizeBytes > 0 ? (
+                        <div className="inline-flex items-center gap-2">
+                          {catItem?.quantLabel && <QuantBadge label={catItem.quantLabel} />}
+                          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                            {formatGiB(item.sizeBytes)}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">—</span>
+                      )}
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-3 text-left">
@@ -701,16 +762,129 @@ export function ImageRankingsBoard({
                           {t("studio.models.installedBadge")}
                         </Badge>
                       ) : catItem ? (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => onDownloadCatalog(catItem)}
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          {t("common.download")}
-                        </Button>
+                        (() => {
+                          const active = findActiveStudioTask(activeStudioDownloads, catItem.id);
+                          if (active && onGoToDownloads) {
+                            return (
+                              <ActiveDownloadButton
+                                state={{
+                                  status: active.status,
+                                  downloadedBytes: Number(active.downloadedBytes),
+                                  totalBytes: Number(active.totalBytes),
+                                }}
+                                onClick={onGoToDownloads}
+                              />
+                            );
+                          }
+                          return (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => onDownloadCatalog(catItem)}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              {t("common.download")}
+                            </Button>
+                          );
+                        })()
                       ) : (
                         <span className="text-[var(--text-muted)]">—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {visibleClassic.map((catItem) => {
+                const { titleKey, bodyKey } = ratingTooltipKeys(catItem.fit.rating, null);
+                return (
+                  <tr
+                    key={catItem.id}
+                    className="transition hover:bg-[var(--bg-muted)]/45"
+                  >
+                    <td className="px-4 py-3 text-left font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      —
+                    </td>
+
+                    <td className="px-3 py-3 text-left">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                          {catItem.displayName}
+                        </span>
+                        <Badge className="text-[10px]">{t("rankings.classicBadge")}</Badge>
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                        {t(catItem.descriptionKey)} · {catItem.components.length}{" "}
+                        {t("studio.models.files")}
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 text-left font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      <InfoTooltip
+                        title={catItem.displayName}
+                        body={t("rankings.classicUnrankedNote")}
+                      >
+                        <span className="cursor-help border-b border-dotted border-[var(--border-subtle)]">
+                          —
+                        </span>
+                      </InfoTooltip>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-left font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      —
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-left font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      —
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 text-left">
+                      <div className="inline-flex items-center gap-2">
+                        {catItem.quantLabel && <QuantBadge label={catItem.quantLabel} />}
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {formatGiB(Number(catItem.totalSizeBytes))}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 text-left">
+                      <InfoTooltip title={t(titleKey)} body={t(bodyKey)}>
+                        <Badge className={`${ratingBadgeClass(catItem.fit.rating)} cursor-help`}>
+                          {t(`planner.ratings.${catItem.fit.rating}`)}
+                        </Badge>
+                      </InfoTooltip>
+                    </td>
+
+                    <td className="whitespace-nowrap px-5 py-3 text-right">
+                      {catItem.installed ? (
+                        <Badge className="border-emerald-500/25 bg-emerald-500/10 text-[var(--accent-emerald)]">
+                          <CheckCircle2 className="mr-1 h-3 w-3" />
+                          {t("studio.models.installedBadge")}
+                        </Badge>
+                      ) : (
+                        (() => {
+                          const active = findActiveStudioTask(activeStudioDownloads, catItem.id);
+                          if (active && onGoToDownloads) {
+                            return (
+                              <ActiveDownloadButton
+                                state={{
+                                  status: active.status,
+                                  downloadedBytes: Number(active.downloadedBytes),
+                                  totalBytes: Number(active.totalBytes),
+                                }}
+                                onClick={onGoToDownloads}
+                              />
+                            );
+                          }
+                          return (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => onDownloadCatalog(catItem)}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              {t("common.download")}
+                            </Button>
+                          );
+                        })()
                       )}
                     </td>
                   </tr>

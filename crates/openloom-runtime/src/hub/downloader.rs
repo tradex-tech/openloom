@@ -84,6 +84,25 @@ pub fn expand_shard_filenames(filename: &str) -> Vec<String> {
         .collect()
 }
 
+fn cleanup_incomplete_shards(dest_path: &Path, shards: &[(String, String)]) {
+    let _ = fs::remove_file(part_path_for(dest_path));
+    let _ = fs::remove_file(sidecar_path_for(dest_path));
+    if let Some(parent) = dest_path.parent() {
+        let remove_completed_shards = shards.len() > 1;
+        for (shard_name, _) in shards {
+            let safe_shard = Path::new(shard_name)
+                .file_name()
+                .unwrap_or_else(|| std::ffi::OsStr::new("model.gguf"));
+            let shard_dest = parent.join(safe_shard);
+            let _ = fs::remove_file(part_path_for(&shard_dest));
+            let _ = fs::remove_file(sidecar_path_for(&shard_dest));
+            if remove_completed_shards {
+                let _ = fs::remove_file(&shard_dest);
+            }
+        }
+    }
+}
+
 /// HTTP Range resumable downloader writing asynchronously to `<dest>.part` + sidecar metadata.
 #[derive(Clone, Default)]
 pub struct DownloadManager {
@@ -291,6 +310,19 @@ impl DownloadManager {
             .file_name()
             .unwrap_or_else(|| std::ffi::OsStr::new("model.gguf"));
         let dest_path = dest_dir.join(safe_name);
+        let dest_str = dest_path.to_string_lossy().into_owned();
+
+        // Duplicate-download guard: return existing active/paused task for the same target file.
+        if let Some(existing) = self.tasks.lock().await.values().find(|e| {
+            e.task.dest_path == dest_str
+                && matches!(
+                    e.task.status,
+                    DownloadStatus::Downloading | DownloadStatus::Paused
+                )
+        }) {
+            return Ok(existing.task.clone());
+        }
+
         let task_id = Uuid::new_v4().to_string();
 
         let (ctrl_tx, ctrl_rx) = watch::channel(ControlSignal::Run);
@@ -365,6 +397,23 @@ impl DownloadManager {
             .get(task_id)
             .ok_or_else(|| AppError::DownloadNotFound(task_id.to_string()))?;
         let _ = entry.control.send(ControlSignal::Cancel);
+        Ok(())
+    }
+
+    /// Removes a download task from the queue, cancelling it if active and cleaning up
+    /// leftover `.part` / `.part.meta.json` files for incomplete downloads.
+    pub async fn remove_download(&self, task_id: &str) -> Result<(), AppError> {
+        let removed = self.tasks.lock().await.remove(task_id);
+        let Some(entry) = removed else {
+            return Ok(());
+        };
+        if entry.task.status == DownloadStatus::Downloading {
+            let _ = entry.control.send(ControlSignal::Cancel);
+        }
+        if entry.task.status != DownloadStatus::Completed {
+            let primary = PathBuf::from(&entry.task.dest_path);
+            cleanup_incomplete_shards(&primary, &entry.shards);
+        }
         Ok(())
     }
 
@@ -621,8 +670,7 @@ impl DownloadManager {
                                 return;
                             }
                             Ok(ChunkedOutcome::Cancelled) => {
-                                let _ = fs::remove_file(&part_path);
-                                let _ = fs::remove_file(&sidecar_path);
+                                cleanup_incomplete_shards(&dest_path, &shards);
                                 self.update_status(
                                     &task_id,
                                     completed_prefix_bytes,
@@ -780,8 +828,7 @@ impl DownloadManager {
                             return;
                         } else if sig == ControlSignal::Cancel {
                             drop(writer);
-                            let _ = fs::remove_file(&part_path);
-                            let _ = fs::remove_file(&sidecar_path);
+                            cleanup_incomplete_shards(&dest_path, &shards);
                             self.update_status(
                                 &task_id,
                                 completed_prefix_bytes.saturating_add(offset),
@@ -1079,6 +1126,101 @@ mod tests {
         assert!(!sink.events_named("hub://download-progress").is_empty());
 
         let _ = srv.await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn remove_download_cleans_task_and_partial_files() {
+        let dir = std::env::temp_dir().join(format!("openloom_rm_dl_{}", Uuid::new_v4().simple()));
+        fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("model.gguf");
+        let part = part_path_for(&dest);
+        let sidecar = sidecar_path_for(&dest);
+        fs::write(&part, b"partial-bytes").unwrap();
+        fs::write(
+            &sidecar,
+            serde_json::to_string(&PartSidecar {
+                offset: 13,
+                etag: None,
+                total_bytes: 100,
+                url: "http://example.invalid/model.gguf".to_string(),
+                repo_id: Some("org/repo".to_string()),
+                filename: Some("model.gguf".to_string()),
+                mirror: Some(MirrorId::HuggingFace),
+                chunk_size: None,
+                completed_chunks: None,
+            })
+            .unwrap(),
+        )
+        .unwrap();
+
+        let mgr = DownloadManager::new();
+        mgr.discover_resumable_tasks(&dir).await;
+        let tasks = mgr.list_tasks().await;
+        assert_eq!(tasks.len(), 1);
+        let tid = tasks[0].task_id.clone();
+
+        mgr.remove_download(&tid).await.unwrap();
+        assert!(mgr.list_tasks().await.is_empty());
+        assert!(!part.exists());
+        assert!(!sidecar.exists());
+        // Idempotent second removal
+        mgr.remove_download(&tid).await.unwrap();
+
+        // Multi-shard incomplete download cleanup + duplicate-download guard
+        let shard1 = dir.join("big-00001-of-00002.gguf");
+        let shard2 = dir.join("big-00002-of-00002.gguf");
+        let shard2_part = part_path_for(&shard2);
+        let shard2_sc = sidecar_path_for(&shard2);
+        fs::write(&shard1, b"finished-shard-1").unwrap();
+        fs::write(&shard2_part, b"partial-shard-2").unwrap();
+        fs::write(&shard2_sc, b"{}").unwrap();
+        cleanup_incomplete_shards(
+            &shard1,
+            &[
+                ("big-00001-of-00002.gguf".to_string(), "http://a".to_string()),
+                ("big-00002-of-00002.gguf".to_string(), "http://b".to_string()),
+            ],
+        );
+        assert!(!shard1.exists(), "completed shard 1 must be removed when multi-shard download is cancelled");
+        assert!(!shard2_part.exists());
+        assert!(!shard2_sc.exists());
+
+        // Duplicate-download guard returns existing paused task instead of creating a second one
+        let sink = Arc::new(RecordingEventSink::new());
+        fs::write(&part, b"partial").unwrap();
+        fs::write(
+            &sidecar,
+            serde_json::to_string(&PartSidecar {
+                offset: 7,
+                etag: None,
+                total_bytes: 100,
+                url: "http://example.invalid/model.gguf".to_string(),
+                repo_id: Some("org/repo".to_string()),
+                filename: Some("model.gguf".to_string()),
+                mirror: Some(MirrorId::HuggingFace),
+                chunk_size: None,
+                completed_chunks: None,
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        mgr.discover_resumable_tasks(&dir).await;
+        let existing_id = mgr.list_tasks().await[0].task_id.clone();
+        let dup = mgr
+            .start_download_url(
+                "org/repo".to_string(),
+                "model.gguf".to_string(),
+                MirrorId::HuggingFace,
+                "http://example.invalid/model.gguf".to_string(),
+                dir.clone(),
+                sink,
+            )
+            .await
+            .unwrap();
+        assert_eq!(dup.task_id, existing_id);
+        assert_eq!(mgr.list_tasks().await.len(), 1);
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

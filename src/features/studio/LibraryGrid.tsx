@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, ImagePlus, Search, Star } from "lucide-react";
+import { ArrowLeft, FolderOpen, ImagePlus, Maximize2, Search, Star, Trash2 } from "lucide-react";
 import { Badge } from "@/core/components/Badge";
 import { Button } from "@/core/components/Button";
+import { Modal } from "@/core/components/Modal";
 import type { StudioAsset, StudioCollection, StudioMediaType } from "@/core/types/ipc";
 import { resolveAssetUrl } from "./studioUtils";
 
@@ -16,9 +17,11 @@ interface LibraryGridProps {
   onChangeMediaFilter: (media: StudioMediaType | null) => void;
   onChangeQuery: (q: string) => void;
   onChangeTagFilter: (tag: string | null) => void;
+  onBackToCanvas: () => void;
   onSelectAsset: (asset: StudioAsset) => void;
   onOpenAssetInCanvas: (asset: StudioAsset) => void;
   onToggleFavorite: (assetId: string) => void;
+  onDeleteAsset: (assetId: string) => Promise<void>;
   onRevealFolder: () => void;
   onImportClick: () => void;
 }
@@ -39,13 +42,16 @@ export function LibraryGrid({
   onChangeMediaFilter,
   onChangeQuery,
   onChangeTagFilter,
+  onBackToCanvas,
   onSelectAsset,
   onOpenAssetInCanvas,
   onToggleFavorite,
+  onDeleteAsset,
   onRevealFolder,
   onImportClick,
 }: LibraryGridProps) {
   const { t } = useTranslation();
+  const [deleteTarget, setDeleteTarget] = useState<StudioAsset | null>(null);
 
   const scopeTitle = useMemo(() => {
     if (scope === "all") return t("studio.allAssets");
@@ -103,6 +109,10 @@ export function LibraryGrid({
             <Badge>{groups.length}</Badge>
           </div>
           <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={onBackToCanvas}>
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{t("studio.backToCanvas")}</span>
+            </Button>
             <Button variant="secondary" size="sm" onClick={onRevealFolder}>
               <FolderOpen className="h-3.5 w-3.5" />
               <span>{t("studio.openFolder")}</span>
@@ -205,20 +215,44 @@ export function LibraryGrid({
                         className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
                       />
                     )}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleFavorite(latest.id);
-                      }}
-                      className={`absolute top-2 right-2 rounded-full p-1.5 backdrop-blur-xs transition cursor-pointer ${
-                        latest.isFavorite
-                          ? "bg-amber-500/90 text-white"
-                          : "bg-black/40 text-white opacity-0 group-hover:opacity-100"
-                      }`}
-                    >
-                      <Star className={`h-3.5 w-3.5 ${latest.isFavorite ? "fill-current" : ""}`} />
-                    </button>
+                    <div className="absolute top-2 right-2 flex items-center gap-1">
+                      <button
+                        type="button"
+                        title={t("studio.openInCanvas")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenAssetInCanvas(latest);
+                        }}
+                        className="rounded-full bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-xs transition hover:bg-black/65 group-hover:opacity-100 cursor-pointer"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title={t("common.delete")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTarget(latest);
+                        }}
+                        className="rounded-full bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-xs transition hover:bg-red-500/90 group-hover:opacity-100 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleFavorite(latest.id);
+                        }}
+                        className={`rounded-full p-1.5 backdrop-blur-xs transition cursor-pointer ${
+                          latest.isFavorite
+                            ? "bg-amber-500/90 text-white"
+                            : "bg-black/40 text-white opacity-0 group-hover:opacity-100"
+                        }`}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${latest.isFavorite ? "fill-current" : ""}`} />
+                      </button>
+                    </div>
                     {count > 1 && (
                       <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium tabular-nums text-white">
                         V{count}
@@ -239,6 +273,34 @@ export function LibraryGrid({
           </div>
         )}
       </div>
+
+      <Modal
+        open={deleteTarget !== null}
+        title={t("studio.deleteAssetTitle")}
+        onClose={() => setDeleteTarget(null)}
+        closeLabel={t("common.close")}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t("studio.deleteAssetDesc")}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={async () => {
+                const target = deleteTarget;
+                setDeleteTarget(null);
+                if (target) await onDeleteAsset(target.id);
+              }}
+            >
+              {t("common.delete")}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

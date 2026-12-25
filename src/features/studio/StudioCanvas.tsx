@@ -10,10 +10,12 @@ import {
   ImagePlus,
   Layers,
   SplitSquareHorizontal,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { Button } from "@/core/components/Button";
+import { Modal } from "@/core/components/Modal";
 import { ProgressBar } from "@/core/components/ProgressBar";
 import type {
   AppErrorPayload,
@@ -25,6 +27,7 @@ import type {
 } from "@/core/types/ipc";
 import { CompareInspector } from "./CompareInspector";
 import { EditToolbar } from "./EditToolbar";
+import { formatElapsed, GeneratingStage } from "./GeneratingStage";
 import { MaskOverlay } from "./MaskOverlay";
 import { OutpaintOverlay } from "./OutpaintOverlay";
 import { QuickEditPopover } from "./QuickEditPopover";
@@ -38,6 +41,7 @@ import type { ActiveStudioJob, StudioActiveTool } from "./useStudioStore";
 
 interface StudioCanvasProps {
   activeAsset: StudioAsset | null;
+  sessionAssets: StudioAsset[];
   compareBeforeAsset: StudioAsset | null;
   compareEnabled: boolean;
   collections: StudioCollection[];
@@ -50,6 +54,7 @@ interface StudioCanvasProps {
   onDropFile: (file: File) => void;
   onPasteFile: (file: File) => void;
   onOpenBatch: () => void;
+  onSelectSessionAsset: (asset: StudioAsset) => void;
   onSelectTool: (tool: StudioActiveTool) => void;
   onMaskChange: (mask: string | null) => void;
   onRemoveBackground: () => void;
@@ -63,6 +68,7 @@ interface StudioCanvasProps {
   onMoveAsset: (assetId: string, collectionId: string | null) => void;
   onRevealAsset: (assetId: string) => void;
   onExportAsset: (assetId: string, targetPath: string) => Promise<void>;
+  onDeleteAsset: (assetId: string) => Promise<void>;
   onCancelJob: () => void;
   onClearError: () => void;
   onClearNotice: () => void;
@@ -75,8 +81,22 @@ export function StudioCanvas(props: StudioCanvasProps) {
   const [dragging, setDragging] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   const busy = props.activeJob !== null;
+
+  useEffect(() => {
+    if (!props.activeJob) {
+      setElapsedSec(0);
+      return;
+    }
+    const base = props.activeJob.startedAtMs ?? Date.now();
+    const tick = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - base) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [props.activeJob?.jobId, props.activeJob?.startedAtMs]);
 
   // Global Ctrl+V clipboard image paste inside Studio canvas view.
   useEffect(() => {
@@ -153,19 +173,27 @@ export function StudioCanvas(props: StudioCanvasProps) {
         dragging ? "bg-[var(--accent-soft)]/30" : ""
       }`}
     >
-      {/* Top floating notifications: job progress, error, or notice */}
-      {props.activeJob && (
-        <div className="bento-card mx-auto flex w-full max-w-md items-center gap-3 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs">
+      {/* Top floating notifications: job progress (when editing an existing asset), error, or notice */}
+      {props.activeJob && props.activeAsset && (
+        <div className="bento-card mx-auto flex w-full max-w-lg items-center gap-3 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs">
           <span className="shrink-0 font-medium text-[var(--text-primary)]">
             {t(`studio.job.phase.${props.activeJob.phase}`, {
               defaultValue: props.activeJob.phase,
             })}
           </span>
+          {props.activeJob.totalSteps > 1 && props.activeJob.currentStep > 0 && (
+            <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
+              {props.activeJob.currentStep}/{props.activeJob.totalSteps}
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <ProgressBar value={props.activeJob.percent} max={100} />
           </div>
           <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
             {Math.round(props.activeJob.percent)}%
+          </span>
+          <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
+            {formatElapsed(elapsedSec)}
           </span>
           <button
             type="button"
@@ -207,7 +235,9 @@ export function StudioCanvas(props: StudioCanvasProps) {
         </div>
       )}
 
-      {!props.activeAsset ? (
+      {!props.activeAsset && props.activeJob ? (
+        <GeneratingStage job={props.activeJob} onCancel={props.onCancelJob} />
+      ) : !props.activeAsset ? (
         /* Empty canvas state */
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <div className="bento-card flex max-w-md flex-col items-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-8 py-9 text-center">
@@ -322,12 +352,38 @@ export function StudioCanvas(props: StudioCanvasProps) {
                   <img
                     src={activeUrl}
                     alt={`V${props.activeAsset.versionIndex}`}
-                    className="max-h-[calc(100vh-290px)] max-w-full object-contain"
+                    className="max-h-[calc(100vh-310px)] max-w-full object-contain"
                   />
                 </div>
               </div>
             )}
           </div>
+
+          {/* Session thumbnail filmstrip when multiple images exist in this canvas */}
+          {props.sessionAssets.length > 1 && (
+            <div className="flex max-w-full items-center gap-1.5 overflow-x-auto px-2 py-0.5">
+              {props.sessionAssets.map((item) => {
+                const isSelected = item.id === props.activeAsset?.id;
+                const thumb = resolveAssetUrl(item.thumbPath ?? item.filePath);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => props.onSelectSessionAsset(item)}
+                    className={`h-10 w-10 shrink-0 overflow-hidden rounded-lg border transition cursor-pointer ${
+                      isSelected
+                        ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/30"
+                        : "border-[var(--border-subtle)] opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    {thumb && (
+                      <img src={thumb} alt={`V${item.versionIndex}`} className="h-full w-full object-cover" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Bottom minimal floating action capsule */}
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -424,8 +480,49 @@ export function StudioCanvas(props: StudioCanvasProps) {
                 <Download className="h-3.5 w-3.5" />
                 <span>{t("studio.export")}</span>
               </button>
+
+              <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-[var(--border-subtle)]" />
+
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteOpen(true)}
+                title={t("common.delete")}
+                aria-label={t("common.delete")}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[var(--text-secondary)] transition hover:bg-red-500/15 hover:text-red-500 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{t("common.delete")}</span>
+              </button>
             </div>
           </div>
+
+          <Modal
+            open={confirmDeleteOpen}
+            title={t("studio.deleteAssetTitle")}
+            onClose={() => setConfirmDeleteOpen(false)}
+            closeLabel={t("common.close")}
+          >
+            <div className="space-y-4">
+              <p className="text-sm text-[var(--text-secondary)]">
+                {t("studio.deleteAssetDesc")}
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary" onClick={() => setConfirmDeleteOpen(false)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={async () => {
+                    const id = props.activeAsset?.id;
+                    setConfirmDeleteOpen(false);
+                    if (id) await props.onDeleteAsset(id);
+                  }}
+                >
+                  {t("common.delete")}
+                </Button>
+              </div>
+            </div>
+          </Modal>
         </div>
       )}
     </div>

@@ -183,6 +183,9 @@ export const tauriClient = {
   cancelDownload(taskId: string): Promise<void> {
     return callIpc<void>("cancel_download", { taskId });
   },
+  removeDownload(taskId: string): Promise<void> {
+    return callIpc<void>("remove_download", { taskId });
+  },
 
   // Runtime
   computeLaunchPlan(modelId: string, overrides?: PlanOverrides): Promise<LaunchPlan> {
@@ -490,6 +493,15 @@ export const tauriClient = {
   },
   studioListDownloads(): Promise<StudioDownloadTask[]> {
     return callIpc<StudioDownloadTask[]>("studio_list_downloads");
+  },
+  studioPauseDownload(jobId: string): Promise<boolean> {
+    return callIpc<boolean>("studio_pause_download", { jobId });
+  },
+  studioResumeDownload(jobId: string): Promise<void> {
+    return callIpc<void>("studio_resume_download", { jobId });
+  },
+  studioRemoveDownload(jobId: string): Promise<void> {
+    return callIpc<void>("studio_remove_download", { jobId });
   },
   studioSearchRemoteModels(params: {
     query: string;

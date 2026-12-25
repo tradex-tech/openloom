@@ -56,11 +56,11 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
       }
       return;
     }
-    if (!s.activeAsset) {
-      void s.generateImage();
+    if (s.activeAsset && s.promptMode === "edit") {
+      void s.runEditImage({});
       return;
     }
-    void s.runEditImage({});
+    void s.generateImage();
   };
 
   const handleRevealLibraryFolder = () => {
@@ -89,6 +89,7 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
           onCreateCollection={s.createCollection}
           onRenameCollection={s.renameCollection}
           onDeleteCollection={s.deleteCollection}
+          onDeleteAsset={(id) => s.deleteAsset(id, true)}
           onRevealCollection={(id) => void s.revealInExplorer({ collectionId: id })}
         />
       )}
@@ -104,9 +105,11 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
           onChangeMediaFilter={(m) => void s.setLibraryMediaFilter(m)}
           onChangeQuery={s.setLibraryQuery}
           onChangeTagFilter={(tg) => void s.setLibraryTagFilter(tg)}
+          onBackToCanvas={s.backToCanvas}
           onSelectAsset={(asset) => void s.openDetailDrawer(asset)}
           onOpenAssetInCanvas={(asset) => void s.openAssetInCanvas(asset)}
           onToggleFavorite={(id) => void s.toggleFavorite(id)}
+          onDeleteAsset={(id) => s.deleteAsset(id, true)}
           onRevealFolder={handleRevealLibraryFolder}
           onImportClick={() => void pickImageAndImport()}
         />
@@ -114,6 +117,7 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
         <div className="flex min-w-0 flex-1 flex-col">
           <StudioCanvas
             activeAsset={s.activeAsset}
+            sessionAssets={s.sessionAssets}
             compareBeforeAsset={s.compareBeforeAsset}
             compareEnabled={s.compareEnabled}
             collections={s.collections}
@@ -126,6 +130,7 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
             onDropFile={(file) => void s.importFromFile(file)}
             onPasteFile={(file) => void s.importFromFile(file)}
             onOpenBatch={() => s.setBatchModalOpen(true)}
+            onSelectSessionAsset={(asset) => void s.selectSessionAsset(asset)}
             onSelectTool={s.setActiveTool}
             onMaskChange={s.setPendingMaskBase64}
             onRemoveBackground={() => void s.runRemoveBackground()}
@@ -141,6 +146,7 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
             onMoveAsset={(id, cid) => void s.moveAsset(id, cid)}
             onRevealAsset={(id) => void s.revealInExplorer({ assetId: id })}
             onExportAsset={(id, path) => s.exportAsset(id, path)}
+            onDeleteAsset={(id) => s.deleteAsset(id, true)}
             onCancelJob={() => void s.cancelActiveJob()}
             onClearError={s.clearError}
             onClearNotice={() => s.showNotice(null)}
@@ -153,7 +159,8 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
             qualityPreset={s.qualityPreset}
             batchCount={s.batchCount}
             selectedModelFamily={s.selectedModelFamily}
-            installedModelFamilies={s.installedModels.map((m) => m.family)}
+            installedModels={s.installedModels}
+            promptMode={s.promptMode}
             enhancingPrompt={s.enhancingPrompt}
             width={s.width}
             height={s.height}
@@ -175,6 +182,7 @@ export function StudioPage({ sidebarOpen, onOpenImageModels }: StudioPageProps) 
             onChangeAspectRatio={s.setAspectRatio}
             onChangeQualityPreset={s.setQualityPreset}
             onChangeBatchCount={s.setBatchCount}
+            onChangePromptMode={s.setPromptMode}
             onSelectModelFamily={s.selectModelFamily}
             onSetDimensions={s.setDimensions}
             onSetLockAspect={s.setLockAspect}

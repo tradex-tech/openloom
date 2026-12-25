@@ -8,6 +8,7 @@ import type {
   StudioDownloadTask,
 } from "@/core/types/ipc";
 import { DownloadQueue } from "./DownloadQueue";
+import { findActiveLlmTask } from "./downloadMatch";
 import { HardwareBudgetBanner } from "./HardwareBudgetBanner";
 import { LocalScanPanel } from "./LocalScanPanel";
 import { PreFlightPreviewModal } from "./PreFlightPreviewModal";
@@ -180,11 +181,47 @@ export function ModelsPage({ onLaunchModel, initialDomain = "llm" }: ModelsPageP
           onPause={(id) => void tauriClient.pauseDownload(id)}
           onResume={(id) => void tauriClient.resumeDownload(id)}
           onCancel={(id) => void tauriClient.cancelDownload(id)}
+          onRemove={(id) => {
+            setDownloads((prev) => prev.filter((d) => d.taskId !== id));
+            void tauriClient.removeDownload(id).finally(() => void syncDownloads());
+          }}
+          onPauseStudio={(jobId) => void tauriClient.studioPauseDownload(jobId)}
+          onResumeStudio={(jobId) => void tauriClient.studioResumeDownload(jobId)}
           onCancelStudio={(jobId) => void tauriClient.studioCancelJob(jobId)}
+          onRemoveStudio={(jobId) => {
+            setStudioDownloads((prev) => prev.filter((d) => d.jobId !== jobId));
+            void tauriClient.studioRemoveDownload(jobId).finally(() => void syncDownloads());
+          }}
+          onClearFinished={() => {
+            const doneLlm = downloads
+              .filter(
+                (d) =>
+                  d.status === "completed" ||
+                  d.status === "cancelled" ||
+                  d.status === "error",
+              )
+              .map((d) => d.taskId);
+            const doneStudio = studioDownloads
+              .filter(
+                (d) =>
+                  d.status === "completed" ||
+                  d.status === "cancelled" ||
+                  d.status === "error",
+              )
+              .map((d) => d.jobId);
+            setDownloads((prev) => prev.filter((d) => !doneLlm.includes(d.taskId)));
+            setStudioDownloads((prev) => prev.filter((d) => !doneStudio.includes(d.jobId)));
+            void Promise.all([
+              ...doneLlm.map((id) => tauriClient.removeDownload(id)),
+              ...doneStudio.map((id) => tauriClient.studioRemoveDownload(id)),
+            ]).finally(() => void syncDownloads());
+          }}
         />
       ) : domain === "image" ? (
         <StudioModelCatalog
           mode={tab}
+          activeStudioDownloads={studioDownloads}
+          onGoToDownloads={() => setTab("downloads")}
           onDownloadStarted={() => {
             void syncDownloads();
             setTab("downloads");
@@ -195,6 +232,8 @@ export function ModelsPage({ onLaunchModel, initialDomain = "llm" }: ModelsPageP
           {tab === "local" && <LocalScanPanel onSelectModelToLaunch={onLaunchModel} />}
           {tab === "discover" && (
             <RemoteSearch
+              activeDownloads={downloads}
+              onGoToDownloads={() => setTab("downloads")}
               onPreview={setPreviewItem}
               onDownload={(item) => void handleStartDownload(item)}
               onLaunchModel={onLaunchModel}
@@ -202,6 +241,15 @@ export function ModelsPage({ onLaunchModel, initialDomain = "llm" }: ModelsPageP
           )}
           <PreFlightPreviewModal
             item={previewItem}
+            activeDownload={
+              previewItem
+                ? findActiveLlmTask(downloads, previewItem.repoId, previewItem.filename)
+                : undefined
+            }
+            onGoToDownloads={() => {
+              setPreviewItem(null);
+              setTab("downloads");
+            }}
             onClose={() => setPreviewItem(null)}
             onConfirmDownload={(item) => void handleStartDownload(item)}
           />

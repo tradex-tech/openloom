@@ -382,6 +382,37 @@ pub fn studio_list_downloads(state: State<'_, AppState>) -> Result<Vec<StudioDow
 }
 
 #[tauri::command]
+pub async fn studio_pause_download(
+    state: State<'_, AppState>,
+    job_id: String,
+    app: AppHandle,
+) -> Result<bool, AppError> {
+    let sink: Arc<dyn openloom_runtime::EventSink> = Arc::new(TauriEventSink::new(app));
+    Ok(state.studio.pause_download(&job_id, &sink).await)
+}
+
+#[tauri::command]
+pub async fn studio_resume_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job_id: String,
+) -> Result<(), AppError> {
+    let sink: Arc<dyn openloom_runtime::EventSink> = Arc::new(TauriEventSink::new(app));
+    state
+        .studio
+        .resume_download(state.store.clone(), job_id, sink)
+        .await
+}
+
+#[tauri::command]
+pub async fn studio_remove_download(
+    state: State<'_, AppState>,
+    job_id: String,
+) -> Result<(), AppError> {
+    state.studio.remove_download(&state.store, &job_id).await
+}
+
+#[tauri::command]
 pub async fn studio_search_remote_models(
     state: State<'_, AppState>,
     query: String,

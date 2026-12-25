@@ -4,7 +4,6 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   ChevronDown,
   ChevronUp,
-  Cpu,
   Download,
   FolderSearch,
   Search,
@@ -17,15 +16,14 @@ import { Badge } from "@/core/components/Badge";
 import { Button } from "@/core/components/Button";
 import { Card } from "@/core/components/Card";
 import { InfoTooltip } from "@/core/components/InfoTooltip";
-import { ProgressBar } from "@/core/components/ProgressBar";
 import { HelpIconTooltip, QuantBadge } from "@/core/components/QuantBadge";
 import { ratingBadgeClass } from "@/core/components/format";
 import { isAppErrorPayload, tauriClient } from "@/core/ipc/tauriClient";
 import type {
   BackendKind,
-  ExperienceRating,
   MirrorId,
   StudioCatalogItem,
+  StudioDownloadTask,
   StudioEngineStatus,
   StudioJobProgressEvent,
   StudioModelRecord,
@@ -33,29 +31,24 @@ import type {
 } from "@/core/types/ipc";
 import { useAppStore } from "@/features/settings/useAppStore";
 import { formatBytesCompact, isTauriRuntime } from "@/features/studio/studioUtils";
+import { ActiveDownloadButton, findActiveStudioTask } from "./downloadMatch";
+import { EngineStatusToolbar } from "./EngineStatusToolbar";
 import { ImageRankingsBoard } from "./ModelRankingsBoard";
 import { basenameOf, formatDownloads } from "./groupResults";
 
 interface StudioModelCatalogProps {
   mode: "local" | "discover";
+  activeStudioDownloads?: StudioDownloadTask[];
+  onGoToDownloads?: () => void;
   onDownloadStarted?: () => void;
 }
 
-function ratingDotClass(rating: ExperienceRating): string {
-  switch (rating) {
-    case "fast":
-      return "bg-emerald-500";
-    case "smooth":
-      return "bg-sky-500";
-    case "usable_slow":
-      return "bg-amber-500";
-    case "not_recommended":
-    default:
-      return "bg-red-500";
-  }
-}
-
-export function StudioModelCatalog({ mode, onDownloadStarted }: StudioModelCatalogProps) {
+export function StudioModelCatalog({
+  mode,
+  activeStudioDownloads = [],
+  onGoToDownloads,
+  onDownloadStarted,
+}: StudioModelCatalogProps) {
   const { t } = useTranslation();
   const defaultMirror = useAppStore((s) => s.defaultMirror);
   const [engine, setEngine] = useState<StudioEngineStatus | null>(null);
@@ -335,72 +328,53 @@ export function StudioModelCatalog({ mode, onDownloadStarted }: StudioModelCatal
         </div>
       )}
 
-      {installingEngine && busyJob && (
-        <Card className="space-y-1.5 p-4">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-[var(--text-primary)]">
-              {t(`studio.job.phase.${busyJob.phase}`, { defaultValue: busyJob.phase })}
-            </span>
-            <span className="tabular-nums text-[var(--text-muted)]">
-              {Math.round(busyJob.percent)}%
-            </span>
-          </div>
-          <ProgressBar value={busyJob.percent} max={100} />
-        </Card>
-      )}
-
       {mode === "local" ? (
         <div className="space-y-4">
-          {/* Compact Engine & Local Folder Toolbar */}
-          <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)]">
-                <Cpu className="h-4 w-4 text-[var(--text-primary)]" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                  <span>stable-diffusion.cpp</span>
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      engine?.installed ? "bg-emerald-500" : "bg-slate-400"
-                    }`}
-                  />
-                  <span className="text-xs font-normal text-[var(--text-muted)]">
+          <EngineStatusToolbar
+            engineName="stable-diffusion.cpp"
+            installed={Boolean(engine?.installed)}
+            statusText={
+              engine?.installed
+                ? `${engine.version ?? "installed"} (${engine.backend ?? recBackend})`
+                : t("studio.models.engineNotInstalled")
+            }
+            description={t("studio.models.engineDesc")}
+            installProgress={
+              installingEngine && busyJob
+                ? {
+                    label: t(`studio.job.phase.${busyJob.phase}`, {
+                      defaultValue: busyJob.phase,
+                    }),
+                    percent: busyJob.percent,
+                  }
+                : null
+            }
+            actions={
+              <>
+                <Button variant="secondary" size="sm" onClick={() => void handleScanLocal()}>
+                  <FolderSearch className="h-3.5 w-3.5" />
+                  <span>{t("studio.models.scanLocal")}</span>
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => void handleImportZip()}>
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{t("studio.models.importZip")}</span>
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={installingEngine}
+                  onClick={() => void handleInstallEngine()}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>
                     {engine?.installed
-                      ? `${engine.version ?? "installed"} (${engine.backend ?? recBackend})`
-                      : t("studio.models.engineNotInstalled")}
+                      ? t("studio.models.updateEngine")
+                      : t("studio.models.installEngine")}
                   </span>
-                </div>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  {t("studio.models.engineDesc")}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => void handleScanLocal()}>
-                <FolderSearch className="h-3.5 w-3.5" />
-                <span>{t("studio.models.scanLocal")}</span>
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => void handleImportZip()}>
-                <Upload className="h-3.5 w-3.5" />
-                <span>{t("studio.models.importZip")}</span>
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={installingEngine}
-                onClick={() => void handleInstallEngine()}
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>
-                  {engine?.installed
-                    ? t("studio.models.updateEngine")
-                    : t("studio.models.installEngine")}
-                </span>
-              </Button>
-            </div>
-          </Card>
+                </Button>
+              </>
+            }
+          />
 
           {/* Installed Image & Edit Models — Single Flush Card */}
           <Card className="overflow-hidden p-0!">
@@ -527,6 +501,8 @@ export function StudioModelCatalog({ mode, onDownloadStarted }: StudioModelCatal
             <ImageRankingsBoard
               mirror={mirror}
               catalog={catalog}
+              activeStudioDownloads={activeStudioDownloads}
+              onGoToDownloads={onGoToDownloads}
               onDownloadCatalog={(item) => void handleDownloadCatalog(item)}
             />
           )}
@@ -669,14 +645,36 @@ export function StudioModelCatalog({ mode, onDownloadStarted }: StudioModelCatal
                                   </div>
                                 </td>
                                 <td className="whitespace-nowrap px-5 py-3 text-right">
-                                  <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() => void handleDownloadRemote(item)}
-                                  >
-                                    <Download className="h-3.5 w-3.5" />
-                                    <span>{t("common.download")}</span>
-                                  </Button>
+                                  {(() => {
+                                    const active = findActiveStudioTask(
+                                      activeStudioDownloads,
+                                      null,
+                                      item.repoId,
+                                      item.filename,
+                                    );
+                                    if (active && onGoToDownloads) {
+                                      return (
+                                        <ActiveDownloadButton
+                                          state={{
+                                            status: active.status,
+                                            downloadedBytes: Number(active.downloadedBytes),
+                                            totalBytes: Number(active.totalBytes),
+                                          }}
+                                          onClick={onGoToDownloads}
+                                        />
+                                      );
+                                    }
+                                    return (
+                                      <Button
+                                        variant="primary"
+                                        size="sm"
+                                        onClick={() => void handleDownloadRemote(item)}
+                                      >
+                                        <Download className="h-3.5 w-3.5" />
+                                        <span>{t("common.download")}</span>
+                                      </Button>
+                                    );
+                                  })()}
                                 </td>
                               </tr>
                             ))}
@@ -689,67 +687,6 @@ export function StudioModelCatalog({ mode, onDownloadStarted }: StudioModelCatal
               )}
             </div>
           )}
-
-          {/* Curated Ready-to-Use Bundles (jargon-free, auto-paired) */}
-          <Card className="overflow-hidden p-0!">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                {t("studio.models.catalogTitle")}
-              </h2>
-              <Badge>{catalog.length}</Badge>
-            </div>
-
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {catalog.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs transition hover:bg-[var(--bg-muted)]/45"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${ratingDotClass(item.fit.rating)}`}
-                      />
-                      <span className="text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
-                        {item.displayName}
-                      </span>
-                      <Badge>{item.role}</Badge>
-                      {item.quantLabel && <QuantBadge label={item.quantLabel} />}
-                      <span className="tabular-nums text-[var(--text-muted)]">
-                        {formatBytesCompact(Number(item.totalSizeBytes))}
-                      </span>
-                      <span className="tabular-nums text-[var(--text-muted)]">
-                        {item.components.length} {t("studio.models.files")}
-                      </span>
-                      {item.fit.estimatedSeconds !== null && (
-                        <span className="tabular-nums text-[var(--text-muted)]">
-                          ~{item.fit.estimatedSeconds}s
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1.5 truncate pl-4 text-[11px] leading-normal text-[var(--text-secondary)]">
-                      {t(item.descriptionKey)}
-                    </p>
-                  </div>
-
-                  <div className="shrink-0">
-                    {item.installed ? (
-                      <Badge>{t("studio.models.installedBadge")}</Badge>
-                    ) : (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => void handleDownloadCatalog(item)}
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>{t("common.download")}</span>
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
         </div>
       )}
     </div>

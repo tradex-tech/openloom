@@ -1,10 +1,10 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Paperclip, Send, SlidersHorizontal, Sparkles, Square } from "lucide-react";
-import type { StudioQualityPreset } from "@/core/types/ipc";
+import { Paperclip, Plus, Send, SlidersHorizontal, Sparkles, Square } from "lucide-react";
+import type { StudioModelRecord, StudioQualityPreset } from "@/core/types/ipc";
 import type { StudioAspectRatio } from "./studioUtils";
 import { StudioParamsPopover } from "./StudioParamsPopover";
-import { STUDIO_MODEL_PRESETS } from "./useStudioStore";
+import type { StudioPromptSubmitMode } from "./useStudioStore";
 
 interface StudioPromptBarProps {
   prompt: string;
@@ -13,7 +13,8 @@ interface StudioPromptBarProps {
   qualityPreset: StudioQualityPreset;
   batchCount: 1 | 2 | 4;
   selectedModelFamily: string;
-  installedModelFamilies: string[];
+  installedModels: StudioModelRecord[];
+  promptMode: StudioPromptSubmitMode;
   enhancingPrompt: boolean;
   width: number;
   height: number;
@@ -35,6 +36,7 @@ interface StudioPromptBarProps {
   onChangeAspectRatio: (r: StudioAspectRatio) => void;
   onChangeQualityPreset: (q: StudioQualityPreset) => void;
   onChangeBatchCount: (c: 1 | 2 | 4) => void;
+  onChangePromptMode: (mode: StudioPromptSubmitMode) => void;
   onSelectModelFamily: (family: string) => void;
   onSetDimensions: (w: number, h: number) => void;
   onSetLockAspect: (lock: boolean) => void;
@@ -59,11 +61,26 @@ export function StudioPromptBar(props: StudioPromptBarProps) {
   const { t } = useTranslation();
   const [paramsOpen, setParamsOpen] = useState(false);
 
+  useEffect(() => {
+    if (props.busy) setParamsOpen(false);
+  }, [props.busy]);
+
+  const usableModels = props.installedModels.filter(
+    (m) => m.role === "t2i" || m.role === "edit" || m.role === "inpaint",
+  );
+  const modelOptions = usableModels.length > 0 ? usableModels : props.installedModels;
+  const matchedModel = modelOptions.find(
+    (m) => m.family === props.selectedModelFamily || m.id === props.selectedModelFamily,
+  );
+  const selectedValue = matchedModel?.family ?? modelOptions[0]?.family ?? "";
+  const isGenerateMode = !props.hasActiveAsset || (props.promptMode === "generate" && !props.isAnnotating && !props.isOutpainting);
+  const lockModeToEdit = props.isAnnotating || props.isOutpainting;
+
   const placeholder = props.isOutpainting
     ? t("studio.promptPlaceholderOutpaint")
     : props.isAnnotating
       ? t("studio.promptPlaceholderMask")
-      : props.hasActiveAsset
+      : props.hasActiveAsset && props.promptMode === "edit"
         ? t("studio.promptPlaceholderEdit")
         : t("studio.promptPlaceholder");
 
@@ -111,61 +128,101 @@ export function StudioPromptBar(props: StudioPromptBarProps) {
           <textarea
             rows={2}
             value={props.prompt}
+            disabled={props.busy}
             onChange={(e) => props.onChangePrompt(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="w-full resize-none bg-transparent px-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            className="w-full resize-none bg-transparent px-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <button
                 type="button"
+                disabled={props.busy}
                 onClick={props.onPickReference}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-[var(--text-secondary)] transition hover:bg-[var(--bg-well)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-[var(--text-secondary)] transition hover:bg-[var(--bg-well)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 <Paperclip className="h-3 w-3" />
                 <span>{t("studio.attachRef")}</span>
               </button>
 
-              {/* Model preset selector */}
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    props.installedModelFamilies.includes(props.selectedModelFamily)
-                      ? "bg-emerald-500"
-                      : "bg-slate-400"
-                  }`}
-                />
-                <select
-                  value={props.selectedModelFamily}
-                  onChange={(e) => {
-                    if (e.target.value === "__download__") {
-                      props.onOpenImageModels();
-                      return;
-                    }
-                    props.onSelectModelFamily(e.target.value);
-                  }}
-                  className="bg-transparent text-xs font-medium text-[var(--text-primary)] outline-none cursor-pointer"
+              {/* Installed-only model selector */}
+              {modelOptions.length === 0 ? (
+                <button
+                  type="button"
+                  disabled={props.busy}
+                  onClick={props.onOpenImageModels}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
-                  {STUDIO_MODEL_PRESETS.map((p) => (
-                    <option key={p.family} value={p.family} className="bg-[var(--bg-surface)]">
-                      {p.label}
+                  <Plus className="h-3 w-3" />
+                  <span>{t("studio.models.noneInstalledAction")}</span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 has-[:disabled]:opacity-50">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <select
+                    value={selectedValue}
+                    disabled={props.busy}
+                    onChange={(e) => {
+                      if (e.target.value === "__download__") {
+                        props.onOpenImageModels();
+                        return;
+                      }
+                      props.onSelectModelFamily(e.target.value);
+                    }}
+                    className="bg-transparent text-xs font-medium text-[var(--text-primary)] outline-none disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {modelOptions.map((m) => (
+                      <option key={m.id} value={m.family} className="bg-[var(--bg-surface)]">
+                        {m.displayName}
+                      </option>
+                    ))}
+                    <option value="__download__" className="bg-[var(--bg-surface)]">
+                      + {t("studio.models.downloadMoreShort")}
                     </option>
-                  ))}
-                  <option value="__download__" className="bg-[var(--bg-surface)]">
-                    + {t("studio.models.downloadMore")}
-                  </option>
-                </select>
-              </div>
+                  </select>
+                </div>
+              )}
 
-              {!props.hasActiveAsset && (
+              {/* Explicit Generate vs Edit toggle when an image is open on canvas */}
+              {props.hasActiveAsset && (
+                <div className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5">
+                  <button
+                    type="button"
+                    disabled={props.busy || lockModeToEdit}
+                    onClick={() => props.onChangePromptMode("generate")}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
+                      isGenerateMode
+                        ? "bg-[var(--cta)] text-[var(--on-cta)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {t("studio.mode.generate")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={props.busy}
+                    onClick={() => props.onChangePromptMode("edit")}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
+                      !isGenerateMode
+                        ? "bg-[var(--cta)] text-[var(--on-cta)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {t("studio.mode.edit")}
+                  </button>
+                </div>
+              )}
+
+              {isGenerateMode && (
                 <select
                   value={props.aspectRatio}
+                  disabled={props.busy}
                   onChange={(e) =>
                     props.onChangeAspectRatio(e.target.value as StudioAspectRatio)
                   }
                   aria-label={t("studio.aspectRatio")}
-                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs tabular-nums text-[var(--text-secondary)] outline-none cursor-pointer"
+                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs tabular-nums text-[var(--text-secondary)] outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
                   {ASPECT_RATIOS.map((r) => (
                     <option key={r} value={r} className="bg-[var(--bg-surface)]">
@@ -177,10 +234,11 @@ export function StudioPromptBar(props: StudioPromptBarProps) {
 
               <select
                 value={props.qualityPreset}
+                disabled={props.busy}
                 onChange={(e) =>
                   props.onChangeQualityPreset(e.target.value as StudioQualityPreset)
                 }
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs text-[var(--text-secondary)] outline-none cursor-pointer"
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs text-[var(--text-secondary)] outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 <option value="fast" className="bg-[var(--bg-surface)]">
                   {t("studio.quality.fast")}
@@ -193,13 +251,14 @@ export function StudioPromptBar(props: StudioPromptBarProps) {
                 </option>
               </select>
 
-              {!props.hasActiveAsset && (
+              {isGenerateMode && (
                 <select
                   value={props.batchCount}
+                  disabled={props.busy}
                   onChange={(e) =>
                     props.onChangeBatchCount(Number(e.target.value) as 1 | 2 | 4)
                   }
-                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2 py-1 text-xs tabular-nums text-[var(--text-secondary)] outline-none cursor-pointer"
+                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2 py-1 text-xs tabular-nums text-[var(--text-secondary)] outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
                   <option value={1} className="bg-[var(--bg-surface)]">
                     1
@@ -215,8 +274,9 @@ export function StudioPromptBar(props: StudioPromptBarProps) {
 
               <button
                 type="button"
+                disabled={props.busy}
                 onClick={() => setParamsOpen((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
                   paramsOpen
                     ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
                     : "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:bg-[var(--bg-well)]"
@@ -230,9 +290,9 @@ export function StudioPromptBar(props: StudioPromptBarProps) {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                disabled={props.enhancingPrompt}
+                disabled={props.enhancingPrompt || props.busy}
                 onClick={props.onEnhancePrompt}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-well)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-well)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles
                   className={`h-3 w-3 ${props.enhancingPrompt ? "animate-pulse text-[var(--accent)]" : ""}`}

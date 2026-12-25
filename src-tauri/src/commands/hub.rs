@@ -196,6 +196,11 @@ pub async fn cancel_download(task_id: String, state: State<'_, AppState>) -> Res
 }
 
 #[tauri::command]
+pub async fn remove_download(task_id: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    state.downloader.remove_download(&task_id).await
+}
+
+#[tauri::command]
 pub async fn get_model_rankings(
     mirror: Option<MirrorId>,
     force_refresh: Option<bool>,

@@ -7,17 +7,22 @@ import { MemoryTierBar } from "@/core/components/MemoryTierBar";
 import { Modal } from "@/core/components/Modal";
 import { formatBytes, ratingBadgeClass } from "@/core/components/format";
 import { tauriClient } from "@/core/ipc/tauriClient";
-import type { PreFlightResult, RemoteModelResult } from "@/core/types/ipc";
+import type { DownloadTask, PreFlightResult, RemoteModelResult } from "@/core/types/ipc";
+import { ActiveDownloadButton } from "./downloadMatch";
 import { basenameOf } from "./groupResults";
 
 interface PreFlightPreviewModalProps {
   item: RemoteModelResult | null;
+  activeDownload?: DownloadTask;
+  onGoToDownloads?: () => void;
   onClose: () => void;
   onConfirmDownload: (item: RemoteModelResult) => void;
 }
 
 export function PreFlightPreviewModal({
   item,
+  activeDownload,
+  onGoToDownloads,
   onClose,
   onConfirmDownload,
 }: PreFlightPreviewModalProps) {
@@ -146,17 +151,25 @@ export function PreFlightPreviewModal({
             <Button size="sm" onClick={onClose}>
               {t("common.close")}
             </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => {
-                onConfirmDownload(item);
-                onClose();
-              }}
-            >
-              <Download className="h-3.5 w-3.5" />
-              {t("common.download")}
-            </Button>
+            {activeDownload && onGoToDownloads ? (
+              <ActiveDownloadButton
+                state={activeDownload}
+                showQueueHint
+                onClick={onGoToDownloads}
+              />
+            ) : (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  onConfirmDownload(item);
+                  onClose();
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                {t("common.download")}
+              </Button>
+            )}
           </div>
         </div>
       )}

@@ -264,6 +264,12 @@
       "light": "Ultra-Light"
     },
     "downloadQueue": "Download Queue",
+    "clearFinished": "Clear Finished",
+    "removeRecord": "Remove",
+    "downloadingPct": "Downloading {{pct}}%",
+    "viewInQueue": "View Queue",
+    "installedTitle": "Installed Language Models",
+    "engineDesc": "Pure C++ Vulkan / CUDA / CPU LLM inference engine (zero Python).",
     "noDownloads": "No downloads in queue.",
     "pause": "Pause",
     "resume": "Resume",
@@ -631,8 +637,11 @@
     "job": {
       "cancel": "Cancel",
       "cancelled": "Job cancelled.",
+      "stepProgress": "Step {{current}} / {{total}}",
+      "elapsed": "Elapsed {{time}}",
       "phase": {
         "preparing": "Preparing",
+        "loading_model": "Loading model weights",
         "downloading_runtime": "Downloading ONNX Runtime",
         "downloading_directml": "Downloading DirectML",
         "downloading_runtime_cpu": "Downloading CPU fallback",
@@ -640,12 +649,21 @@
         "downloading_upscaler": "Downloading Real-ESRGAN",
         "downloading_sdcpp": "Downloading stable-diffusion.cpp",
         "generating": "Generating image",
+        "decoding_vae": "Decoding VAE image",
         "extracting": "Extracting engine",
         "running": "Running locally",
         "batch_processing": "Batch processing",
         "done": "Done"
       }
     },
+    "mode": {
+      "generate": "New Image",
+      "edit": "Edit This"
+    },
+    "backToCanvas": "Back to Canvas",
+    "openInCanvas": "Open in Canvas",
+    "deleteAssetTitle": "Delete Image",
+    "deleteAssetDesc": "This permanently removes the image version from your library and disk. This action cannot be undone.",
     "models": {
       "domainLlm": "Language Models (LLM)",
       "domainImage": "Image & Edit Models",
@@ -691,9 +709,19 @@
       },
       "files": "file(s)",
       "installedBadge": "Installed",
-      "downloadMore": "Download more models"
+      "downloadMore": "Download more models",
+      "downloadMoreShort": "Download more models...",
+      "noneInstalledAction": "Download an image model"
     },
     "catalog": {
+      "qwenImage21": "Top open-weight T2I and instruction-edit model with Qwen3-VL-8B and v2.1 VAE.",
+      "qwenImageEdit2511": "Updated Qwen-Image-Edit instruction editing model; shares Qwen2.5-VL and VAE.",
+      "qwenImage2512": "Updated Qwen-Image poster and typography generator; shares Qwen2.5-VL and VAE.",
+      "flux2Klein4b": "Apache-2.0 ultra-light 4-step T2I + edit model sharing Qwen3-4B (great for 16GB PCs).",
+      "flux2Klein9b": "Fast 4-step 9B T2I + edit powerhouse sharing FLUX.2 VAE.",
+      "flux2Dev": "Flagship FLUX.2 generation and editing model (Mistral Small 3.2); best on 64GB/high-VRAM.",
+      "flux1KontextDev": "Consistent multi-turn instruction editing model sharing the FLUX.1 companion pool.",
+      "flux1Dev": "Classic FLUX.1 [dev] flagship sharing the FLUX.1 companion pool.",
       "flux1Schnell": "Fast 4-step high-quality text-to-image with strong composition.",
       "qwenImage": "Excels at Chinese/English typography and poster layouts.",
       "qwenImageEdit": "Primary instruction-based image editing model with VL vision encoder.",
@@ -744,6 +772,8 @@
     "updatedAt": "Updated {{date}}",
     "refreshBtn": "Refresh",
     "backToBoard": "Back to rankings",
+    "classicBadge": "Classic",
+    "classicUnrankedNote": "Classic legacy kit (not benchmarked on LMArena, so no Elo score). Kept for negative-prompt workflows and legacy styles.",
     "scoreHelp": {
       "title": "LMArena Arena Score (Elo)",
       "llmBody": "Synced directly from the official LMArena dataset (Text Arena Elo, higher is better). Overall uses overall, Coding uses coding, and Reasoning uses hard_prompts. A dash means the model is unranked in that sub-arena.",
