@@ -2,6 +2,7 @@ pub mod chat;
 pub mod engines;
 pub mod models;
 pub mod settings;
+pub mod studio;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "0002_chat_projects",
         include_str!("migrations/0002_chat_projects.sql"),
     ),
+    (
+        3,
+        "0003_studio",
+        include_str!("migrations/0003_studio.sql"),
+    ),
 ];
 
 /// Resolves `%LOCALAPPDATA%\OpenLoom\openloom.db` on Windows.
@@ -30,6 +36,11 @@ pub fn resolve_db_path() -> PathBuf {
 /// Resolves `%LOCALAPPDATA%\OpenLoom\models` on Windows.
 pub fn resolve_managed_models_dir() -> PathBuf {
     resolve_app_data_dir().join("models")
+}
+
+/// Resolves `%LOCALAPPDATA%\OpenLoom\studio` on Windows.
+pub fn resolve_default_studio_root() -> PathBuf {
+    resolve_app_data_dir().join("studio")
 }
 
 fn resolve_app_data_dir() -> PathBuf {
@@ -161,17 +172,22 @@ impl Store {
 
     fn seed_defaults(&self) -> Result<(), AppError> {
         let managed_dir = resolve_managed_models_dir().to_string_lossy().into_owned();
+        let studio_root = resolve_default_studio_root().to_string_lossy().into_owned();
         let now = current_timestamp_ms();
         let defaults = [
             ("language", json!("system")),
             ("theme", json!("system")),
             ("default_mirror", json!("huggingface")),
+            ("download_concurrency", json!(8)),
             ("gateway_port", json!(11435)),
             ("gateway_api_key", json!(null)),
             ("gateway_auto_load", json!(true)),
             ("idle_unload_minutes", json!(10)),
             ("minimize_to_tray", json!(false)),
             ("managed_models_dir", json!(managed_dir)),
+            ("studio_root", json!(studio_root)),
+            ("studio_auto_unload_llm", json!(true)),
+            ("studio_default_feather_px", json!(16)),
         ];
 
         self.with_conn(|conn| {
@@ -218,7 +234,7 @@ mod tests {
                     .map_err(|e| AppError::Database(e.to_string()))
             })
             .unwrap();
-        assert_eq!(mig_count, 2);
+        assert_eq!(mig_count, 3);
 
         drop(s2);
         let _ = fs::remove_dir_all(&dir);

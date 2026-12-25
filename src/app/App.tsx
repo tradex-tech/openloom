@@ -9,6 +9,9 @@ import { applyThemeToDocument, useAppStore } from "@/features/settings/useAppSto
 import { AppLayout } from "./AppLayout";
 import type { NavId } from "./navRegistry";
 
+const StudioPage = lazy(() =>
+  import("@/features/studio/StudioPage").then((m) => ({ default: m.StudioPage })),
+);
 const ModelsPage = lazy(() =>
   import("@/features/models/ModelsPage").then((m) => ({ default: m.ModelsPage })),
 );
@@ -27,8 +30,10 @@ const SettingsPage = lazy(() =>
 export function App() {
   const { t } = useTranslation();
   const [activeNav, setActiveNav] = useState<NavId>("chat");
+  const [modelsDomain, setModelsDomain] = useState<"llm" | "image">("llm");
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [chatSidebarOpen, setChatSidebarOpen] = useState(true);
+  const [studioSidebarOpen, setStudioSidebarOpen] = useState(true);
 
   const hydrateFromBackend = useAppStore((s) => s.hydrateFromBackend);
   const theme = useAppStore((s) => s.theme);
@@ -72,6 +77,9 @@ export function App() {
       } else if (key === "b" && activeNav === "chat") {
         e.preventDefault();
         setChatSidebarOpen((v) => !v);
+      } else if (key === "b" && activeNav === "studio") {
+        e.preventDefault();
+        setStudioSidebarOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -84,12 +92,21 @@ export function App() {
     setLauncherOpen(true);
   };
 
+  const currentSidebarOpen = activeNav === "studio" ? studioSidebarOpen : chatSidebarOpen;
+  const handleToggleSidebar = () => {
+    if (activeNav === "studio") {
+      setStudioSidebarOpen((v) => !v);
+    } else {
+      setChatSidebarOpen((v) => !v);
+    }
+  };
+
   return (
     <AppLayout
       activeNav={activeNav}
       onSelectNav={setActiveNav}
-      chatSidebarOpen={chatSidebarOpen}
-      onToggleChatSidebar={() => setChatSidebarOpen((v) => !v)}
+      sidebarOpen={currentSidebarOpen}
+      onToggleSidebar={handleToggleSidebar}
       onOpenLauncher={() => setLauncherOpen(true)}
     >
       <Suspense
@@ -106,8 +123,20 @@ export function App() {
             onOpenLauncher={() => setLauncherOpen(true)}
           />
         )}
+        {activeNav === "studio" && (
+          <StudioPage
+            sidebarOpen={studioSidebarOpen}
+            onOpenImageModels={() => {
+              setModelsDomain("image");
+              setActiveNav("models");
+            }}
+          />
+        )}
         {activeNav === "models" && (
-          <ModelsPage onLaunchModel={handleLaunchModelFromHub} />
+          <ModelsPage
+            onLaunchModel={handleLaunchModelFromHub}
+            initialDomain={modelsDomain}
+          />
         )}
         {activeNav === "hardware" && <HardwareEnginesPage />}
         {activeNav === "gateway" && <ApiGatewayPage />}

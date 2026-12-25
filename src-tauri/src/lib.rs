@@ -8,6 +8,7 @@ use openloom_runtime::hub::downloader::DownloadManager;
 use openloom_runtime::store::resolve_db_path;
 use openloom_runtime::{
     init_logging, ActiveProcessSlot, ChatService, GatewayServer, RuntimeController, Store,
+    StudioService,
 };
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -25,13 +26,14 @@ pub struct AppState {
     pub runtime: RuntimeController,
     pub gateway: GatewayServer,
     pub chat: ChatService,
+    pub studio: StudioService,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let log_guard: Option<Box<dyn std::any::Any + Send>> = match init_logging() {
         Ok((dir, guard)) => {
-            info!(log_dir = %dir.display(), "OpenLoom v0.1 started");
+            info!(log_dir = %dir.display(), version = env!("CARGO_PKG_VERSION"), "OpenLoom started");
             Some(Box::new(guard))
         }
         Err(err) => {
@@ -54,6 +56,7 @@ pub fn run() {
     let runtime = RuntimeController::new(active_process);
     let gateway = GatewayServer::new(store.clone(), runtime.clone());
     let chat = ChatService::new();
+    let studio = StudioService::new();
     let downloader = DownloadManager::new();
 
     let gateway_setup = gateway.clone();
@@ -69,6 +72,7 @@ pub fn run() {
         runtime,
         gateway,
         chat,
+        studio,
     };
 
     let app = tauri::Builder::default()
@@ -179,6 +183,7 @@ pub fn run() {
             commands::hardware::get_hardware_snapshot,
             commands::hardware::get_hardware_budget,
             commands::hardware::refresh_memory,
+            commands::hardware::get_top_memory_processes,
             commands::hardware::inspect_gguf_and_plan,
             // Engine
             commands::engine::list_engines,
@@ -230,6 +235,41 @@ pub fn run() {
             commands::settings::get_all_settings,
             commands::settings::set_setting,
             commands::settings::open_logs_dir,
+            // Studio
+            commands::studio::studio_list_collections,
+            commands::studio::studio_create_collection,
+            commands::studio::studio_rename_collection,
+            commands::studio::studio_delete_collection,
+            commands::studio::studio_list_assets,
+            commands::studio::studio_get_lineage,
+            commands::studio::studio_move_asset,
+            commands::studio::studio_update_asset_meta,
+            commands::studio::studio_delete_asset,
+            commands::studio::studio_import_image,
+            commands::studio::studio_import_image_bytes,
+            commands::studio::studio_reveal_in_explorer,
+            commands::studio::studio_export_asset,
+            commands::studio::studio_quick_edit,
+            commands::studio::studio_remove_background,
+            commands::studio::studio_erase_object,
+            commands::studio::studio_upscale_image,
+            commands::studio::studio_start_batch,
+            commands::studio::studio_cancel_job,
+            commands::studio::studio_install_tool_runtime,
+            commands::studio::studio_list_models,
+            commands::studio::studio_get_catalog,
+            commands::studio::studio_scan_local_models,
+            commands::studio::studio_delete_model,
+            commands::studio::studio_get_engine_status,
+            commands::studio::studio_install_sdcpp_engine,
+            commands::studio::studio_import_sdcpp_zip,
+            commands::studio::studio_download_catalog_model,
+            commands::studio::studio_list_downloads,
+            commands::studio::studio_search_remote_models,
+            commands::studio::studio_download_remote_model,
+            commands::studio::studio_enhance_prompt,
+            commands::studio::studio_generate_image,
+            commands::studio::studio_edit_image,
         ])
         .build(tauri::generate_context!())
         .expect("error while building OpenLoom desktop application");

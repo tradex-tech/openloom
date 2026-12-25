@@ -23,8 +23,8 @@ import { PRIMARY_NAV_ITEMS, type NavId } from "./navRegistry";
 interface AppLayoutProps {
   activeNav: NavId;
   onSelectNav: (id: NavId) => void;
-  chatSidebarOpen: boolean;
-  onToggleChatSidebar: () => void;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   onOpenLauncher: () => void;
   children: ReactNode;
 }
@@ -34,8 +34,8 @@ const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in 
 export function AppLayout({
   activeNav,
   onSelectNav,
-  chatSidebarOpen,
-  onToggleChatSidebar,
+  sidebarOpen,
+  onToggleSidebar,
   onOpenLauncher,
   children,
 }: AppLayoutProps) {
@@ -136,15 +136,15 @@ export function AppLayout({
       >
         {/* Left: Chat sidebar toggle + Brand (single occurrence in window) */}
         <div data-tauri-drag-region className="flex min-w-0 items-center gap-2">
-          {activeNav === "chat" && (
+          {(activeNav === "chat" || activeNav === "studio") && (
             <button
               type="button"
-              onClick={onToggleChatSidebar}
+              onClick={onToggleSidebar}
               title={`${t("shell.toggleSidebar")} (Ctrl+B)`}
               aria-label={t("shell.toggleSidebar")}
               className="rounded-full p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              {chatSidebarOpen ? (
+              {sidebarOpen ? (
                 <PanelLeftClose className="h-4 w-4" />
               ) : (
                 <PanelLeft className="h-4 w-4" />
@@ -161,7 +161,7 @@ export function AppLayout({
               {t("app.name")}
             </span>
             <span className="hidden rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[var(--text-muted)] sm:inline-flex">
-              v0.1
+              v0.2
             </span>
           </button>
         </div>
@@ -276,7 +276,7 @@ export function AppLayout({
       </header>
 
       {/* Main content area: fills exact remaining height beneath the 48px unified titlebar */}
-      {activeNav === "chat" ? (
+      {activeNav === "chat" || activeNav === "studio" ? (
         <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
       ) : (
         <main className="min-h-0 flex-1 overflow-y-auto px-5 py-5 lg:px-7">

@@ -5,6 +5,46 @@ All notable changes to OpenLoom are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-25
+
+**OpenLoom Local Studio & Free Multi-Connection Downloader**: conversational local image creation, editing, upscaling, redesigned Model Hub, and zero-server-cost parallel model downloads — with zero Python and zero telemetry.
+
+### Added
+- **Free Multi-Connection Chunked Download Accelerator**:
+  - 100% free, zero-server-cost HTTP Range parallel chunking (`16 MiB` dynamic work-stealing chunks) shared by both LLM Hub and Local Studio.
+  - Configurable `1 / 4 / 8 / 12` parallel connections in Settings (default `8`), with CDN redirect resolution, same-origin token leak protection, chunk-level pause/resume persistence (`.part.meta.json`), signed URL refresh on `401`/`403`, and automatic `429`/`503` concurrency backoff.
+- **Unified Studio Workspace (Bento UI, Zero Emojis)**:
+  - Single collapsible `240px` sidebar combining **Version History** lineage thumbnails and **Collections** synced 1:1 with real local folders (rename, safe delete moving assets back to Inbox, reveal in Explorer).
+  - Zero-occlusion canvas with drag-and-drop & `Ctrl+V` clipboard import, bottom conversational prompt bar with 5 editing modes, upward 2-tier parameters popover, and slide-over asset detail drawer with Remix Recipe and tags.
+  - Added automated `pnpm check:emoji` guard enforced locally and in GitHub Actions CI.
+- **Model Hub UX Redesign & Hardware Intelligence**:
+  - Persistent Hardware Budget Banner with 1-click refresh, RAM-constrained hint, and safe read-only **RAM Usage Inspector** (`get_top_memory_processes`) showing top memory-consuming user apps.
+  - Single-row navigation (`Local Library` / `Discover` / `Downloads`) paired with domain switcher (`LLM` / `Image & Edit`), unified Download Queue across LLM & Studio, shared companion pool + auto-pairing, and Chinese-friendly image model search.
+  - Realistic 4-tier L1 fit rating (`Fast` / `Smooth` / `Usable (Slow)` with reclaimable-RAM & MoE `mmap` support / `Not Recommended`), Portal hover tooltips for Quant / Architecture / Rating, fixed-width aligned tables, and 1-click empty-filter rescue button.
+  - Pure-transparent full-bleed woven logo & multi-size Windows app icons (`16–256px`).
+- **Instant Local Editing & Zero-Drift Compositing (Pure Rust)**:
+  - Pure Rust quick-edit (aspect crop, resize, background fill, PNG/JPG/WebP compression) with no external binaries required.
+  - ROI-cropped mask processing with separable 2D Gaussian feathering and bit-for-bit preservation of unmasked pixels.
+  - Center-subject restoration for AI Outpainting.
+- **Dynamic ONNX DirectML/CPU Tools (`ort`, telemetry disabled)**:
+  - One-click background removal (`briaai/RMBG-1.4`) and ~1s magic eraser (`Carve/LaMa-ONNX`) via dynamically loaded `onnxruntime.dll` (DirectML GPU acceleration with automatic CPU fallback and explicit `.with_telemetry(false)`).
+- **Super-Resolution & Batch Queue**:
+  - Hot-pluggable `realesrgan-ncnn-vulkan` supporting Photo / Anime / Fast presets, 2× / 4× scaling (native 4× downscaled to exact 2× via Lanczos3 for `x4plus`), offline `.zip` import, and sequential batch processing with cancel support.
+- **Hot-Pluggable `stable-diffusion.cpp` Image & Edit Pipelines**:
+  - Text-to-image, image-to-image, **`Qwen-Image-Edit`** full-image & dual-reference instruction editing, masked zero-drift local editing, and interactive AI **Outpainting** (`16:9` / `9:16` / `1:1` / `4:3` / custom edge handles).
+  - `Models -> Image & Edit Models` catalog (6 curated open-source families annotated with local hardware fit) plus read-only ComfyUI / WebUI folder scanner.
+  - Local LLM prompt enhancer and **VRAM mutual exclusion** (`studio_auto_unload_llm`) that safely unloads idle `llama-server` before heavy Studio jobs and rejects with `ERR_RUNTIME_BUSY` during active chat streams.
+- **3-Mode Before/After Compare Inspector**:
+  - Split slider, synchronized Zoom + Pan side-by-side view, and Hold-Space toggle with cutout preview background swatches.
+- **Studio Settings & Asset Protocol**:
+  - Configurable `studio_root` library directory and `studio_auto_unload_llm` toggle in Settings, plus Tauri `protocol-asset` support for instant local media preview.
+
+### Fixed
+- **Hardened GGUF Discovery & Pre-Launch Safety**:
+  - Filters non-standalone auxiliary GGUFs (versioned drafters `Dflash2` / `MTP*` / `Draft*` / `Eagle*` / `Medusa*`, `engram` tables, `patch` / `DenseOnly` files, `< 50 MiB` stubs, and incomplete multi-shard sets) during search and blocks them pre-launch with detailed diagnostics.
+  - Expanded quantization label recognition (`UD-*`, `SMX*`, bare K-quants, hyphenated/compact forms, `FP8` / `MXFP4`) and eliminated `UNKNOWN` quant score inflation.
+- **Clean Packaging**: Keeps Windows x64 installers lean (`~6.0 MiB` NSIS / `~8.7 MiB` MSI) by downloading optional engines and weights on demand into `%LOCALAPPDATA%\OpenLoom\engines\`.
+
 ## [0.1.1] - 2026-12-24
 
 Brand polish, company About card, and documentation update.

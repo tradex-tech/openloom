@@ -29,6 +29,7 @@ export function LaunchCard({ embedded = false, onStarted }: LaunchCardProps) {
     loadingPlan,
     starting,
     error,
+    errorDetail,
     setSelectedModelId,
     setOverrides,
     startModel,
@@ -163,7 +164,12 @@ export function LaunchCard({ embedded = false, onStarted }: LaunchCardProps) {
 
           {error && (
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300">
-              {t(`errors.${error}`, { defaultValue: error })}
+              <div>{t(`errors.${error}`, { defaultValue: error })}</div>
+              {errorDetail && errorDetail !== t(`errors.${error}`, { defaultValue: error }) && (
+                <div className="mt-1 break-words font-mono text-[11px] opacity-85">
+                  {errorDetail}
+                </div>
+              )}
             </div>
           )}
 

@@ -18,6 +18,11 @@ use tokio::sync::{watch, Mutex};
 use uuid::Uuid;
 
 use crate::events::EventSink;
+use crate::hub::chunked::{
+    build_accelerated_client, download_chunked_to_part, probe_remote_file, ChunkedConfig,
+    ChunkedControl, ChunkedOutcome, DEFAULT_CHUNK_SIZE, DEFAULT_DOWNLOAD_CONCURRENCY,
+    MULTI_CONN_MIN_BYTES,
+};
 use crate::hub::{build_remote_file_url, parse_shard_info};
 use crate::store::Store;
 
@@ -36,6 +41,10 @@ struct PartSidecar {
     filename: Option<String>,
     #[serde(default)]
     mirror: Option<MirrorId>,
+    #[serde(default)]
+    chunk_size: Option<u64>,
+    #[serde(default)]
+    completed_chunks: Option<Vec<u32>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +60,7 @@ struct TaskEntry {
     shards: Vec<(String, String)>, // (filename, url)
     hf_token: Option<String>,
     on_complete_store: Option<Store>,
+    concurrency: usize,
 }
 
 /// Expands a sharded GGUF filename (`*-00001-of-00003.gguf`) into all shard filenames in order.
@@ -124,7 +134,11 @@ impl DownloadManager {
             let dest_name = name.trim_end_matches(".part.meta.json");
             let dest_path = managed_dir.join(dest_name);
             let part_path = part_path_for(&dest_path);
-            let existing_offset = part_path.metadata().map(|m| m.len()).unwrap_or(sidecar.offset);
+            let existing_offset = if sidecar.chunk_size.is_some() {
+                sidecar.offset
+            } else {
+                part_path.metadata().map(|m| m.len()).unwrap_or(sidecar.offset)
+            };
             let dest_str = dest_path.to_string_lossy().into_owned();
             if guard.values().any(|e| e.task.dest_path == dest_str) {
                 continue;
@@ -167,6 +181,7 @@ impl DownloadManager {
                     shards,
                     hf_token: None,
                     on_complete_store: None,
+                    concurrency: DEFAULT_DOWNLOAD_CONCURRENCY,
                 },
             );
         }
@@ -180,8 +195,17 @@ impl DownloadManager {
         dest_dir: PathBuf,
         sink: Arc<dyn EventSink>,
     ) -> Result<DownloadTask, AppError> {
-        self.start_download_with_options(repo_id, filename, mirror, dest_dir, None, None, sink)
-            .await
+        self.start_download_with_options(
+            repo_id,
+            filename,
+            mirror,
+            dest_dir,
+            None,
+            None,
+            DEFAULT_DOWNLOAD_CONCURRENCY,
+            sink,
+        )
+        .await
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -193,6 +217,7 @@ impl DownloadManager {
         dest_dir: PathBuf,
         hf_token: Option<String>,
         on_complete_store: Option<Store>,
+        concurrency: usize,
         sink: Arc<dyn EventSink>,
     ) -> Result<DownloadTask, AppError> {
         let shard_names = expand_shard_filenames(&filename);
@@ -216,6 +241,7 @@ impl DownloadManager {
             dest_dir,
             hf_token,
             on_complete_store,
+            concurrency,
             sink,
         )
         .await
@@ -232,7 +258,16 @@ impl DownloadManager {
     ) -> Result<DownloadTask, AppError> {
         let shards = vec![(filename.clone(), url.clone())];
         self.start_download_internal(
-            repo_id, filename, mirror, url, shards, dest_dir, None, None, sink,
+            repo_id,
+            filename,
+            mirror,
+            url,
+            shards,
+            dest_dir,
+            None,
+            None,
+            DEFAULT_DOWNLOAD_CONCURRENCY,
+            sink,
         )
         .await
     }
@@ -248,6 +283,7 @@ impl DownloadManager {
         dest_dir: PathBuf,
         hf_token: Option<String>,
         on_complete_store: Option<Store>,
+        concurrency: usize,
         sink: Arc<dyn EventSink>,
     ) -> Result<DownloadTask, AppError> {
         fs::create_dir_all(&dest_dir)?;
@@ -258,10 +294,21 @@ impl DownloadManager {
         let task_id = Uuid::new_v4().to_string();
 
         let (ctrl_tx, ctrl_rx) = watch::channel(ControlSignal::Run);
-        let existing_offset = part_path_for(&dest_path)
-            .metadata()
-            .map(|m| m.len())
-            .unwrap_or(0);
+        let existing_offset = if let Some(sc) = read_sidecar(&sidecar_path_for(&dest_path)) {
+            if sc.chunk_size.is_some() {
+                sc.offset
+            } else {
+                part_path_for(&dest_path)
+                    .metadata()
+                    .map(|m| m.len())
+                    .unwrap_or(sc.offset)
+            }
+        } else {
+            part_path_for(&dest_path)
+                .metadata()
+                .map(|m| m.len())
+                .unwrap_or(0)
+        };
 
         let token_filtered = hf_token
             .map(|t| t.trim().to_string())
@@ -290,6 +337,7 @@ impl DownloadManager {
                 shards,
                 hf_token: token_filtered,
                 on_complete_store,
+                concurrency: concurrency.clamp(1, 12),
             },
         );
 
@@ -325,8 +373,14 @@ impl DownloadManager {
         task_id: &str,
         sink: Arc<dyn EventSink>,
     ) -> Result<(), AppError> {
-        self.resume_download_with_options(task_id, None, None, sink)
-            .await
+        self.resume_download_with_options(
+            task_id,
+            None,
+            None,
+            DEFAULT_DOWNLOAD_CONCURRENCY,
+            sink,
+        )
+        .await
     }
 
     pub async fn resume_download_with_options(
@@ -334,6 +388,7 @@ impl DownloadManager {
         task_id: &str,
         hf_token: Option<String>,
         on_complete_store: Option<Store>,
+        concurrency: usize,
         sink: Arc<dyn EventSink>,
     ) -> Result<(), AppError> {
         let (ctrl_tx, ctrl_rx) = watch::channel(ControlSignal::Run);
@@ -345,6 +400,7 @@ impl DownloadManager {
             entry.control = ctrl_tx;
             entry.task.status = DownloadStatus::Downloading;
             entry.task.error = None;
+            entry.concurrency = concurrency.clamp(1, 12);
             if let Some(tok) = hf_token {
                 let trimmed = tok.trim().to_string();
                 if !trimmed.is_empty()
@@ -371,7 +427,16 @@ impl DownloadManager {
         mut ctrl_rx: watch::Receiver<ControlSignal>,
         sink: Arc<dyn EventSink>,
     ) {
-        let (repo_id, primary_filename, mirror, dest_path, shards, hf_token, on_complete_store) = {
+        let (
+            repo_id,
+            primary_filename,
+            mirror,
+            dest_path,
+            shards,
+            hf_token,
+            on_complete_store,
+            concurrency,
+        ) = {
             let guard = self.tasks.lock().await;
             let Some(entry) = guard.get(&task_id) else {
                 return;
@@ -384,6 +449,7 @@ impl DownloadManager {
                 entry.shards.clone(),
                 entry.hf_token.clone(),
                 entry.on_complete_store.clone(),
+                entry.concurrency,
             )
         };
 
@@ -391,10 +457,7 @@ impl DownloadManager {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
-        let client = match reqwest::Client::builder()
-            .user_agent("OpenLoom/0.1")
-            .build()
-        {
+        let client = match build_accelerated_client() {
             Ok(c) => c,
             Err(e) => {
                 self.finish_error(&task_id, e.to_string(), &sink).await;
@@ -422,8 +485,166 @@ impl DownloadManager {
 
             let part_path = part_path_for(&shard_dest);
             let sidecar_path = sidecar_path_for(&shard_dest);
-            let mut offset = part_path.metadata().map(|m| m.len()).unwrap_or(0);
             let sidecar = read_sidecar(&sidecar_path);
+            let sidecar_is_legacy_small = sidecar
+                .as_ref()
+                .is_some_and(|s| {
+                    s.chunk_size.is_none()
+                        && s.total_bytes > 0
+                        && s.total_bytes < MULTI_CONN_MIN_BYTES
+                });
+
+            if concurrency > 1 && !sidecar_is_legacy_small {
+                if let Ok(probe) =
+                    probe_remote_file(&client, shard_url, hf_token.as_deref()).await
+                {
+                    if probe.supports_range && probe.total_bytes >= MULTI_CONN_MIN_BYTES {
+                        let display_total = if shards.len() == 1 {
+                            probe.total_bytes
+                        } else {
+                            completed_prefix_bytes
+                                .saturating_add(probe.total_bytes)
+                                .max(estimated_total_bytes)
+                        };
+                        estimated_total_bytes = display_total;
+
+                        let initial_completed = sidecar
+                            .as_ref()
+                            .filter(|sc| {
+                                sc.total_bytes == probe.total_bytes
+                                    && sc.chunk_size == Some(DEFAULT_CHUNK_SIZE)
+                                    && match (&sc.etag, &probe.etag) {
+                                        (Some(a), Some(b)) => a == b,
+                                        _ => true,
+                                    }
+                            })
+                            .and_then(|sc| sc.completed_chunks.clone())
+                            .unwrap_or_default();
+
+                        let ctrl_rx_poll = ctrl_rx.clone();
+                        let mgr_prog = self.clone();
+                        let tid_prog = task_id.clone();
+                        let sink_prog = Arc::clone(&sink);
+                        let sc_path_persist = sidecar_path.clone();
+                        let shard_url_persist = shard_url.clone();
+                        let repo_id_persist = repo_id.clone();
+                        let primary_name_persist = primary_filename.clone();
+                        let probe_total = probe.total_bytes;
+
+                        let rt_handle = tokio::runtime::Handle::current();
+                        let outcome = download_chunked_to_part(
+                            &client,
+                            shard_url,
+                            &probe,
+                            hf_token.as_deref(),
+                            &part_path,
+                            ChunkedConfig {
+                                concurrency,
+                                chunk_size: DEFAULT_CHUNK_SIZE,
+                                min_size_for_parallel: MULTI_CONN_MIN_BYTES,
+                            },
+                            &initial_completed,
+                            move || match *ctrl_rx_poll.borrow() {
+                                ControlSignal::Run => ChunkedControl::Continue,
+                                ControlSignal::Pause => ChunkedControl::Pause,
+                                ControlSignal::Cancel => ChunkedControl::Cancel,
+                            },
+                            move |done, _tot, speed| {
+                                let mgr = mgr_prog.clone();
+                                let tid = tid_prog.clone();
+                                let sink = Arc::clone(&sink_prog);
+                                let abs_done = completed_prefix_bytes.saturating_add(done);
+                                rt_handle.spawn(async move {
+                                    mgr.update_status(
+                                        &tid,
+                                        abs_done,
+                                        display_total,
+                                        speed,
+                                        DownloadStatus::Downloading,
+                                        None,
+                                        &sink,
+                                    )
+                                    .await;
+                                });
+                            },
+                            move |done, completed_chunks, etag| {
+                                write_sidecar(
+                                    &sc_path_persist,
+                                    &PartSidecar {
+                                        offset: done,
+                                        etag,
+                                        total_bytes: probe_total,
+                                        url: shard_url_persist.clone(),
+                                        repo_id: Some(repo_id_persist.clone()),
+                                        filename: Some(primary_name_persist.clone()),
+                                        mirror: Some(mirror),
+                                        chunk_size: Some(DEFAULT_CHUNK_SIZE),
+                                        completed_chunks: Some(completed_chunks),
+                                    },
+                                );
+                            },
+                        )
+                        .await;
+
+                        match outcome {
+                            Ok(ChunkedOutcome::Completed { total_bytes }) => {
+                                if shard_dest.exists() {
+                                    let _ = fs::remove_file(&shard_dest);
+                                }
+                                if let Err(e) = fs::rename(&part_path, &shard_dest) {
+                                    self.finish_error(
+                                        &task_id,
+                                        format!("Failed finalizing download: {e}"),
+                                        &sink,
+                                    )
+                                    .await;
+                                    return;
+                                }
+                                let _ = fs::remove_file(&sidecar_path);
+                                completed_prefix_bytes =
+                                    completed_prefix_bytes.saturating_add(total_bytes);
+                                continue;
+                            }
+                            Ok(ChunkedOutcome::Paused {
+                                downloaded_bytes, ..
+                            }) => {
+                                self.update_status(
+                                    &task_id,
+                                    completed_prefix_bytes.saturating_add(downloaded_bytes),
+                                    display_total,
+                                    0,
+                                    DownloadStatus::Paused,
+                                    None,
+                                    &sink,
+                                )
+                                .await;
+                                return;
+                            }
+                            Ok(ChunkedOutcome::Cancelled) => {
+                                let _ = fs::remove_file(&part_path);
+                                let _ = fs::remove_file(&sidecar_path);
+                                self.update_status(
+                                    &task_id,
+                                    completed_prefix_bytes,
+                                    display_total,
+                                    0,
+                                    DownloadStatus::Cancelled,
+                                    None,
+                                    &sink,
+                                )
+                                .await;
+                                return;
+                            }
+                            Err(err) => {
+                                self.finish_error(&task_id, err.to_string(), &sink).await;
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+
+            let mut offset = part_path.metadata().map(|m| m.len()).unwrap_or(0);
             let mut etag = sidecar.and_then(|s| s.etag);
 
             let mut req = client.get(shard_url);
@@ -511,6 +732,8 @@ impl DownloadManager {
                     repo_id: Some(repo_id.clone()),
                     filename: Some(primary_filename.clone()),
                     mirror: Some(mirror),
+                    chunk_size: None,
+                    completed_chunks: None,
                 },
             );
             self.update_status(
@@ -542,6 +765,8 @@ impl DownloadManager {
                                 repo_id: Some(repo_id.clone()),
                                 filename: Some(primary_filename.clone()),
                                 mirror: Some(mirror),
+                                chunk_size: None,
+                                completed_chunks: None,
                             });
                             self.update_status(
                                 &task_id,
@@ -592,6 +817,8 @@ impl DownloadManager {
                                         repo_id: Some(repo_id.clone()),
                                         filename: Some(primary_filename.clone()),
                                         mirror: Some(mirror),
+                                        chunk_size: None,
+                                        completed_chunks: None,
                                     });
                                     self.update_status(
                                         &task_id,
@@ -614,6 +841,8 @@ impl DownloadManager {
                                     repo_id: Some(repo_id.clone()),
                                     filename: Some(primary_filename.clone()),
                                     mirror: Some(mirror),
+                                    chunk_size: None,
+                                    completed_chunks: None,
                                 });
                                 self.finish_error(&task_id, format!("Stream interrupted: {e}"), &sink).await;
                                 return;
@@ -782,6 +1011,8 @@ mod tests {
                 repo_id: None,
                 filename: None,
                 mirror: None,
+                chunk_size: None,
+                completed_chunks: None,
             },
         );
 

@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import { Cpu, HardDrive, MessageSquare, Network, Settings } from "lucide-react";
+import { Cpu, HardDrive, Layers, MessageSquare, Network, Settings } from "lucide-react";
 
-export type NavId = "chat" | "models" | "hardware" | "gateway" | "settings";
+export type NavId = "chat" | "studio" | "models" | "hardware" | "gateway" | "settings";
 
 export interface NavEntry {
   id: NavId;
@@ -14,6 +14,7 @@ export interface NavEntry {
  */
 export const PRIMARY_NAV_ITEMS: ReadonlyArray<NavEntry> = [
   { id: "chat", labelKey: "nav.chat", icon: MessageSquare },
+  { id: "studio", labelKey: "nav.studio", icon: Layers },
   { id: "models", labelKey: "nav.models", icon: HardDrive },
   { id: "hardware", labelKey: "nav.hardware", icon: Cpu },
   { id: "gateway", labelKey: "nav.gateway", icon: Network },

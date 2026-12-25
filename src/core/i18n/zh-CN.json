@@ -20,8 +20,8 @@
     "hardware": "硬件与引擎",
     "gateway": "API 接入",
     "settings": "设置",
-    "benchmark": "对比评测 (v0.2)",
-    "studio": "图像工坊 (v0.2)"
+    "benchmark": "对比评测 (v0.4)",
+    "studio": "创作工坊"
   },
   "shell": {
     "toggleSidebar": "展开／收起侧边栏",
@@ -175,6 +175,18 @@
     "budgetMoe": "MoE 混合流畅上限",
     "budgetUnified": "统一共享内存",
     "budgetDiscrete": "独立显存 + 系统内存",
+    "budgetRefresh": "重新检测算力预算",
+    "budgetRamConstrained": "受限于当前剩余 RAM",
+    "budgetRamConstrainedTitle": "为何两边上限相同？",
+    "budgetRamConstrainedBody": "当前系统剩余可用 RAM 低于核显理论共享上限，因此暂时没有多余 RAM 可用于 MoE 混合分流。",
+    "budgetRamConstrainedHint": "关闭不需要的高耗能后台程序后点击重新检测，即可解锁更高上限。",
+    "memoryInspectorBtn": "查看占用",
+    "memoryInspectorTitle": "本机内存占用排行",
+    "memoryInspectorSummary": "当前可用 {{free}} ／ 总计 {{total}}（已用 {{used}}）",
+    "memoryInspectorProcs": "{{count}} 个进程",
+    "memoryInspectorEmpty": "当前没有检测到显著占用内存的用户程序。",
+    "memoryInspectorSafeNote": "为避免丢失未保存进度，OpenLoom 不会强制关闭其他软件；请自行正常关闭不需要的程序（或按 Ctrl+Shift+Esc 打开系统任务管理器），完成后点击“重新检测”即可更新算力预算。",
+    "memoryInspectorRefresh": "重新检测",
     "addDirPlaceholder": "包含 .gguf 文件的本地文件夹路径",
     "addDir": "挂载目录",
     "scanAll": "扫描本地 + Ollama / LM Studio",
@@ -230,6 +242,21 @@
     "preflightExact": "已精准解析文件头（仅消耗 {{bytes}}）",
     "preflightFallback": "按文件大小估算（上游不支持 Range：{{reason}}）",
     "noRemoteResults": "请点选下方场景词或输入关键词搜索远端模型。",
+    "showAllIncludeSlow": "显示“可用（较慢）”与全部版本",
+    "noFittingOnlyHint": "当前筛选条件下没有可极速／流畅运行的版本，较大模型可能属于“可用（较慢）”。",
+    "ratingHelp": {
+      "headerTitle": "体验评级代表什么？",
+      "headerBody": "极速（全显卡高速）> 流畅（MoE 混合分流）> 可用（较慢，可跑但偏慢或需释放 RAM）> 不推荐（远超本机负荷）。",
+      "fastTitle": "极速（全显卡／核显运行）",
+      "fastBody": "整个模型都能直接放进显卡或核显高速池，响应最快，适合日常主力使用。",
+      "smoothTitle": "流畅（混合分流）",
+      "smoothBody": "核心层在显卡、其余专家层在系统内存，速度流畅稳定，不卡顿。",
+      "usableSlowTitle": "可用（较慢）",
+      "usableSlowBody": "本机跑得动，但部分权重会落在系统内存，生成速度会明显比极速／流畅慢。",
+      "usableSlowStretchBody": "超过当前剩余 RAM，但本机硬件仍可执行：建议先关掉部分后台程序，或通过系统虚拟内存／SSD 分段加载，速度偏慢、适合偶尔尝鲜。",
+      "notRecommendedTitle": "不推荐（超出硬件负荷）",
+      "notRecommendedBody": "文件体积远超本机内存上限，加载可能失败或极度卡顿，不建议下载。"
+    },
     "scenarios": {
       "chat": "日常对话",
       "code": "编程开发",
@@ -247,6 +274,66 @@
       "completed": "已完成",
       "cancelled": "已取消",
       "error": "失败"
+    },
+    "quantHelp": {
+      "headerTitle": "什么是量化版本？",
+      "headerBody": "数字越大越接近满血原版，但也越占内存：Q4 黄金均衡 -> Q6 高画质 -> Q8 近无损；Q2 压缩过头容易变笨。",
+      "q4Balanced": {
+        "title": "4 位均衡版（黄金推荐）",
+        "body": "体积与聪明度最平衡，内存省一大半、品质几乎无感差异。",
+        "hint": "不知道选哪个就选这个"
+      },
+      "q4Light": {
+        "title": "4 位轻量版",
+        "body": "比 Q4_K_M 更省一点内存、略快，细节保留稍微少一点。",
+        "hint": "内存偏紧时可优先考虑"
+      },
+      "dynamic": {
+        "title": "智能动态压缩（进阶推荐）",
+        "body": "保留关键权重为高精度、次要区域压更小，同体积下通常比一般量化更聪明。",
+        "hint": "追求性价比与品质的首选"
+      },
+      "q5q6High": {
+        "title": "5 至 6 位高画质版",
+        "body": "品质非常接近原版，文件体积比 Q4 大约 20% 至 40%。",
+        "hint": "内存充裕时可选"
+      },
+      "q8Lossless": {
+        "title": "8 位近无损版",
+        "body": "几乎等同未压缩原版精度，但体积约是 Q4 的两倍。",
+        "hint": "适合大内存或极致精准需求"
+      },
+      "fp16Raw": {
+        "title": "原始半精度（未压缩）",
+        "body": "出厂原始精度、体积最大；单文件生图模型常见，对话模型通常不需要。",
+        "hint": "请确认本机内存上限足够"
+      },
+      "fp8Modern": {
+        "title": "新一代浮点压缩",
+        "body": "新架构常见的高效浮点格式，兼顾体积与细节（常见于 FLUX 与新模型）。",
+        "hint": "推荐搭配支持硬件加速的引擎使用"
+      },
+      "q3Compact": {
+        "title": "3 位高压缩版",
+        "body": "为了塞进小内存大幅压缩，逻辑与精准度会明显下降。",
+        "hint": "仅在 Q4 塞不下时再考虑"
+      },
+      "degraded": {
+        "title": "极度压缩（不建议）",
+        "body": "压缩过头容易胡言乱语或遗忘指令，体验会大幅打折。",
+        "hint": "日常使用不建议下载"
+      },
+      "unknown": {
+        "title": "未标注量化格式",
+        "body": "文件名未包含标准量化标签，可在下载前点“预演”读取文件头确认实际规格。",
+        "hint": "建议优先选标示清楚的版本"
+      }
+    },
+    "archHelp": {
+      "moeTitle": "MoE（混合专家架构）",
+      "moeBody": "把大脑分成多个小专家，每次生成只叫几位上班。文件虽大但计算快、特别省算力，适合一般笔记本。",
+      "denseTitle": "Dense（全参稠密架构）",
+      "denseBody": "每次回答都会动用全部参数，越吃显存与带宽，但同参数规模下基础能力通常很扎实。"
     }
   },
   "chat": {
@@ -345,7 +432,17 @@
     "language": "界面语言",
     "theme": "外观主题",
     "defaultMirror": "默认下载镜像源",
+    "downloadConcurrency": "并行下载连接数（免费加速）",
+    "downloadConcurrencyDesc": "多连接分段并行下载，本机直连官方 CDN 免费加速，支持断点续传与自动防限流。",
+    "downloadConcurrency1": "1 条（单线程省流）",
+    "downloadConcurrency4": "4 条并行",
+    "downloadConcurrency8": "8 条并行（推荐）",
+    "downloadConcurrency12": "12 条极速并行",
     "managedModelsDir": "默认模型下载存放目录",
+    "studioRoot": "创作工坊素材库目录",
+    "studioRootDesc": "所有生成与修图作品及其真实项目子文件夹将同步存储在此目录。",
+    "studioAutoUnload": "执行重度工坊任务时自动释放 LLM 显存",
+    "studioAutoUnloadDesc": "在启动文生图、改图或图片扩展前自动卸载闲置中的对话模型，避免核显或低显存环境发生 OOM。",
     "minimizeToTray": "关闭窗口时缩小至系统托盘常驻",
     "minimizeToTrayDesc": "安静留在后台作为 Claude Code、OpenCode、Cursor 的本机 API 底座，右键可随时卸载或退出。",
     "hfToken": "可选 HuggingFace Token（仅存本机）",
@@ -383,6 +480,234 @@
     "ERR_UNAUTHORIZED": "API 密钥验证失败。",
     "ERR_PORT_IN_USE": "指定的网关端口已被占用。",
     "ERR_INVALID_ARGUMENT": "请输入有效的参数内容。",
+    "ERR_RUNTIME_BUSY": "当前仍有对话流式输出进行中，请等待完成后再执行重度创作工坊任务。",
     "ERR_INTERNAL": "发生未预期的错误。"
+  },
+  "studio": {
+    "newCanvas": "新建画布",
+    "lineageTitle": "版本记录",
+    "lineageEmpty": "尚未创建作品版本",
+    "collectionsTitle": "素材库项目",
+    "allAssets": "全部素材",
+    "inbox": "未归类",
+    "favorites": "已收藏",
+    "createCollection": "新建项目",
+    "renameCollection": "重命名项目",
+    "collectionName": "项目名称",
+    "collectionNamePlaceholder": "例如：新品海报、演示配图",
+    "collectionFolderHint": "将同步创建真实本地子文件夹，方便直接拖进演示文稿或设计软件。",
+    "deleteCollectionTitle": "删除项目文件夹",
+    "deleteCollectionDesc": "确定要删除“{{name}}”吗？其中的所有素材将安全移回“未归类”，不会删除文件。",
+    "openFolder": "打开文件夹",
+    "archive": "归档到项目",
+    "export": "另存为",
+    "exported": "已导出图片。",
+    "remixLoaded": "已将当时配方填入提示词栏。",
+    "emptyTitle": "开始本地影像创作与精修",
+    "emptyDesc": "拖放图片或按 Ctrl+V 粘贴截图即可立即执行抠图、魔术橡皮擦、2x/4x 放大与快修；100% 本机免费、无水印。",
+    "importImage": "导入图片",
+    "dropToImport": "松开以导入图片至画布",
+    "promptPlaceholder": "描述想生成的画面（Sprint D3 接入 sd.cpp 后开放文生图）...",
+    "promptPlaceholderEdit": "输入想修改的指令（例如：把背景换成东京秋天街头）...",
+    "promptPlaceholderMask": "留空可直接执行一键消除，或输入局部修改指令...",
+    "promptPlaceholderOutpaint": "选填延伸画面描述，留空则自动延续原图背景与光影...",
+    "attachRef": "参考图",
+    "aspectRatio": "画幅比例",
+    "advancedParams": "高级参数",
+    "enhancePrompt": "LLM 优化",
+    "generate": "执行",
+    "quality": {
+      "fast": "快速草图",
+      "balanced": "标准均衡",
+      "high": "精细高质量"
+    },
+    "tools": {
+      "inpaint": "局部标注",
+      "outpaint": "图片扩展",
+      "bgRemove": "一键抠图",
+      "upscale": "超分放大",
+      "quickEdit": "快修",
+      "batch": "批量队列"
+    },
+    "ops": {
+      "import": "原图导入",
+      "t2i": "文生图",
+      "i2i": "图生图",
+      "edit": "指令改图",
+      "inpaint": "局部改图",
+      "erase": "魔术消除",
+      "outpaint": "图片扩展",
+      "bg_remove": "一键抠图",
+      "upscale": "超分放大",
+      "quick_edit": "快修调整",
+      "video": "视频生成"
+    },
+    "mask": {
+      "brush": "画笔",
+      "box": "框选",
+      "eraser": "橡皮擦",
+      "size": "粗细",
+      "undo": "撤销",
+      "redo": "重做",
+      "clear": "清除遮罩",
+      "quickErase": "一键消除"
+    },
+    "compare": {
+      "toggle": "前后对比",
+      "split": "中线滑杆",
+      "sideBySide": "并排缩放",
+      "holdSpace": "按住空格键",
+      "spaceHint": "按住空格键查看原图",
+      "customBg": "自定义预览底色"
+    },
+    "upscale": {
+      "scale": "放大倍率",
+      "preset": "风格预设",
+      "photo": "写实",
+      "anime": "动漫",
+      "fast": "快速",
+      "apply": "开始放大"
+    },
+    "outpaint": {
+      "alignLeft": "原图靠左（留右侧扩展）",
+      "alignCenter": "原图居中",
+      "alignRight": "原图靠右（留左侧扩展）",
+      "apply": "应用扩展"
+    },
+    "quickEdit": {
+      "title": "纯 Rust 快修工具",
+      "cropRatio": "快捷比例裁剪",
+      "bgFill": "填充背景色",
+      "quality": "压缩质量",
+      "apply": "应用快修"
+    },
+    "params": {
+      "title": "高级生成参数",
+      "reset": "恢复建议值",
+      "width": "宽度",
+      "height": "高度",
+      "lockAspect": "锁定长宽比",
+      "steps": "步数 Steps",
+      "cfg": "引导 CFG",
+      "sampler": "采样器",
+      "seed": "随机种子 Seed",
+      "random": "随机",
+      "lockSeed": "锁定种子",
+      "denoise": "重绘强度",
+      "feather": "遮罩羽化",
+      "negativePrompt": "负面提示词",
+      "negativePlaceholder": "输入不希望出现的画面元素..."
+    },
+    "batch": {
+      "title": "批量处理队列",
+      "desc": "一次选取多张图片，依次执行一键抠图或超分放大并输出至指定文件夹。",
+      "selectedFiles": "已选取 {{count}} 张图片",
+      "noFiles": "尚未选取图片",
+      "pickFiles": "选取图片",
+      "noOutputDir": "尚未选择输出文件夹",
+      "pickOutputDir": "选择文件夹",
+      "start": "开始批量处理",
+      "completed": "批量处理已完成。"
+    },
+    "library": {
+      "searchPlaceholder": "搜索提示词或标签...",
+      "allMedia": "全部",
+      "imagesOnly": "图片",
+      "videosOnly": "视频",
+      "clearTag": "清除标签",
+      "empty": "此项目目前没有素材。"
+    },
+    "detail": {
+      "editInCanvas": "载入画布继续修",
+      "remix": "同配方微调",
+      "resolution": "分辨率",
+      "size": "文件大小",
+      "elapsed": "处理耗时",
+      "format": "格式",
+      "recipe": "生成配方与提示词",
+      "tags": "标签",
+      "addTagPlaceholder": "添加标签并按 Enter..."
+    },
+    "job": {
+      "cancel": "中止",
+      "cancelled": "任务已中止。",
+      "phase": {
+        "preparing": "准备中",
+        "downloading_runtime": "下载 ONNX Runtime",
+        "downloading_directml": "下载 DirectML 加速模块",
+        "downloading_runtime_cpu": "下载 CPU 备援核心",
+        "downloading_model": "下载模型权重",
+        "downloading_upscaler": "下载 Real-ESRGAN",
+        "downloading_sdcpp": "下载 stable-diffusion.cpp",
+        "generating": "影像生成中",
+        "extracting": "解压引擎",
+        "running": "本机推理中",
+        "batch_processing": "批量处理中",
+        "done": "已完成"
+      }
+    },
+    "models": {
+      "domainLlm": "语言模型 (LLM)",
+      "domainImage": "图像与编图模型",
+      "engineNotInstalled": "尚未安装",
+      "engineDesc": "纯 C++ Vulkan / CUDA 推理引擎（零 Python），文生图、Qwen-Image-Edit 与图片扩展共用。",
+      "installEngine": "一键安装",
+      "updateEngine": "更新引擎",
+      "importZip": "离线导入 .zip",
+      "scanLocal": "扫描本地目录",
+      "installedTitle": "已安装图像与编图模型",
+      "installedEmpty": "尚未索引图像模型，可从下方精选目录下载或扫描现有 ComfyUI / WebUI 目录。",
+      "catalogTitle": "精选开箱即用套装（自动配齐必备组件）",
+      "domainLlmShort": "语言 LLM",
+      "domainImageShort": "图像与编图",
+      "autoPairSelfContained": "单文件直用",
+      "autoPairReady": "必备组件已就绪",
+      "autoPairMissing": "自动补齐必备组件 (+{{size}})",
+      "autoPairManual": "需手动配组件",
+      "autoPairHelp": {
+        "selfContainedTitle": "单文件直接可用",
+        "selfContainedBody": "这个模型本身已经包含翻译、作画与显影所需的全部组件，下载完就能直接进创作工坊使用。",
+        "readyTitle": "共享必备组件已就绪",
+        "readyBody": "本机已下载过同系列共享的翻译与显影组件，这次只需下载主模型本体，不重复占硬盘空间。",
+        "missingTitle": "自动下载并共享必备组件",
+        "missingBody": "下载时会一并补齐同系列必备的翻译与显影组件并统一存放共享，以后换其他同系列模型不用重下。",
+        "manualTitle": "可能需要额外配组件",
+        "manualBody": "这属于较冷门的自定义架构，系统无法自动判断对应的必备组件，建议优先选“精选开箱即用套装”。"
+      },
+      "searchHint": "支持中文搜索（例如：千问改图、极速文生图、轻量核显）",
+      "searchPlaceholder": "搜索图像或改图模型（例如：千问改图、FLUX、SDXL）...",
+      "searchResultsTitle": "在线搜索结果",
+      "noSearchResults": "未找到符合条件的图像或改图模型，请尝试其他关键词或关闭适配筛选。",
+      "badgeLlm": "LLM",
+      "badgeImage": "图像",
+      "companionProgress": "文件 {{done}}/{{total}}",
+      "downloadingCompanion": "下载必备共享组件中",
+      "scenarios": {
+        "edit": "一句话指令改图",
+        "poster": "中文海报与生图",
+        "fast": "极速高质量文生图",
+        "light": "核显轻量日常",
+        "sdxl": "经典单文件 SDXL"
+      },
+      "files": "个文件",
+      "installedBadge": "已安装",
+      "downloadMore": "前往下载图像模型"
+    },
+    "catalog": {
+      "flux1Schnell": "4 步极速高质量文生图，综合画质与构图表现均衡。",
+      "qwenImage": "中文与海报排版生成强项，支持精准中英文字绘制。",
+      "qwenImageEdit": "一句话指令修图与局部零走样改图主力模型（含 VL 视觉编码器）。",
+      "zImageTurbo": "轻量高速 8 步通用文生图，适合 32GB 核显日常出图。",
+      "sdxlTurbo": "单文件轻量 4 步极速草图模型，下载与启动最快。",
+      "sdxlBase": "经典 SDXL 1.0 基础模型，支持负面提示词与社区生态。"
+    },
+    "notice": {
+      "genComingInD3": "文生图、LLM 提示词优化与 Qwen-Image-Edit 指令修图将在 Sprint D3 / D4 接入 sd.cpp 后启用。",
+      "editComingInD4": "全图指令改图与局部标注大模型重绘将在 Sprint D4 接通。",
+      "outpaintComingInD4": "AI 图片扩展（Outpainting）将在 Sprint D4 接通。",
+      "enterPromptFirst": "请先输入画面描述。",
+      "promptEnhanced": "已通过本机 LLM 优化提示词。",
+      "noImageModelInstalled": "尚未安装图像生成模型，请先至“模型库 -> 图像与编图模型”下载或扫描本地模型。"
+    }
   }
 }

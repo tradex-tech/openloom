@@ -4,7 +4,7 @@ use crate::planner::{
     COMPUTE_BUFFER_OVERHEAD, DGPU_VRAM_RESERVE, GIB, HINT_INTEL_SHARED_MEM_OVERRIDE,
     IGPU_SHARED_RESERVE, OS_RAM_RESERVE, WARN_LOW_MEMORY,
 };
-use crate::quant::classify_quant_tier;
+use crate::quant::{classify_quant_tier, extract_quant_label};
 use crate::types::{
     BackendKind, ExperienceRating, GpuAdapter, HardwareBudgetSummary, HardwareSnapshot,
     QuantQualityTier, RemoteFitEstimate, RemoteModelResult,
@@ -12,6 +12,9 @@ use crate::types::{
 
 const FAST_BUDGET_OVERHEAD: u64 = (1.5 * GIB as f64) as u64; // ~1 GiB 8K q8_0 KV + 0.5 GiB compute
 const MIN_KV_ESTIMATE_BYTES: u64 = 512 * 1024 * 1024; // 512 MiB
+const RECLAIMABLE_OS_RESERVE: u64 = 5 * GIB;
+
+pub const HINT_STRETCH_RAM_OR_MMAP: &str = "HINT_STRETCH_RAM_OR_MMAP";
 
 struct BudgetPool<'a> {
     selected_gpu: Option<&'a GpuAdapter>,
@@ -19,6 +22,9 @@ struct BudgetPool<'a> {
     safe_gpu: u64,
     safe_ram: u64,
     max_total_need: u64,
+    reclaimable_ram: u64,
+    reclaimable_total: u64,
+    moe_mmap_ceiling: u64,
 }
 
 fn resolve_budget_pool(hw: &HardwareSnapshot) -> BudgetPool<'_> {
@@ -33,19 +39,29 @@ fn resolve_budget_pool(hw: &HardwareSnapshot) -> BudgetPool<'_> {
 
     let is_unified_memory = selected_gpu.is_some_and(|g| g.is_integrated);
     let safe_ram = hw.free_ram_bytes.saturating_sub(OS_RAM_RESERVE);
+    let reclaimable_ram = hw
+        .total_ram_bytes
+        .saturating_sub(RECLAIMABLE_OS_RESERVE)
+        .max(safe_ram);
+    let ram_mmap = (hw.total_ram_bytes as f64 * 1.25) as u64;
 
-    let (safe_gpu, max_total_need) = match (backend, selected_gpu) {
-        (BackendKind::Cpu, _) | (_, None) => (0u64, safe_ram),
+    let (safe_gpu, max_total_need, reclaimable_total, moe_mmap_ceiling) = match (backend, selected_gpu) {
+        (BackendKind::Cpu, _) | (_, None) => (0u64, safe_ram, reclaimable_ram, ram_mmap),
         (_, Some(gpu)) if gpu.is_integrated => {
             let sg = gpu
                 .shared_system_memory_bytes
                 .saturating_sub(IGPU_SHARED_RESERVE)
                 .min(safe_ram);
-            (sg, safe_ram)
+            (sg, safe_ram, reclaimable_ram, ram_mmap)
         }
         (_, Some(gpu)) => {
             let sg = gpu.dedicated_vram_bytes.saturating_sub(DGPU_VRAM_RESERVE);
-            (sg, sg.saturating_add(safe_ram))
+            (
+                sg,
+                sg.saturating_add(safe_ram),
+                sg.saturating_add(reclaimable_ram),
+                sg.saturating_add(ram_mmap),
+            )
         }
     };
 
@@ -55,6 +71,9 @@ fn resolve_budget_pool(hw: &HardwareSnapshot) -> BudgetPool<'_> {
         safe_gpu,
         safe_ram,
         max_total_need,
+        reclaimable_ram,
+        reclaimable_total,
+        moe_mmap_ceiling,
     }
 }
 
@@ -129,10 +148,21 @@ pub fn estimate_remote_fit(
     let pool = resolve_budget_pool(hw);
     let is_likely_moe = is_likely_moe_filename(filename);
     let quant_tier = classify_quant_tier(filename);
+    let is_unknown_quant = extract_quant_label(filename, None) == "UNKNOWN";
     let (fixed_cost, full_need) = estimate_l1_full_need(size_bytes);
+
+    let non_expert_est = (size_bytes as f64 * 0.20) as u64;
+    let mut used_stretch = false;
 
     let rating = if hw.recommended_backend == BackendKind::Cpu || pool.safe_gpu == 0 {
         if full_need <= pool.safe_ram {
+            ExperienceRating::UsableSlow
+        } else if full_need <= pool.reclaimable_total
+            || (is_likely_moe
+                && non_expert_est.saturating_add(fixed_cost) <= pool.reclaimable_ram
+                && full_need <= pool.moe_mmap_ceiling)
+        {
+            used_stretch = true;
             ExperienceRating::UsableSlow
         } else {
             ExperienceRating::NotRecommended
@@ -140,17 +170,24 @@ pub fn estimate_remote_fit(
     } else if full_need <= pool.safe_gpu {
         ExperienceRating::Fast
     } else if is_likely_moe {
-        let non_expert_est = (size_bytes as f64 * 0.20) as u64;
         if non_expert_est.saturating_add(fixed_cost) <= pool.safe_gpu
             && full_need <= pool.max_total_need
         {
             ExperienceRating::Smooth
         } else if full_need <= pool.max_total_need {
             ExperienceRating::UsableSlow
+        } else if non_expert_est.saturating_add(fixed_cost) <= pool.reclaimable_ram
+            && full_need <= pool.moe_mmap_ceiling
+        {
+            used_stretch = true;
+            ExperienceRating::UsableSlow
         } else {
             ExperienceRating::NotRecommended
         }
     } else if full_need <= pool.max_total_need {
+        ExperienceRating::UsableSlow
+    } else if full_need <= pool.reclaimable_total {
+        used_stretch = true;
         ExperienceRating::UsableSlow
     } else {
         ExperienceRating::NotRecommended
@@ -159,20 +196,32 @@ pub fn estimate_remote_fit(
     let base_score: i16 = match rating {
         ExperienceRating::Fast => 90,
         ExperienceRating::Smooth => 75,
-        ExperienceRating::UsableSlow => 45,
+        ExperienceRating::UsableSlow => {
+            if used_stretch {
+                35
+            } else {
+                45
+            }
+        }
         ExperienceRating::NotRecommended => 10,
     };
-    let quant_delta: i16 = match quant_tier {
-        QuantQualityTier::DynamicImatrix => 10,
-        QuantQualityTier::BalancedRecommended => 5,
-        QuantQualityTier::Lossless => 3,
-        QuantQualityTier::DegradedWarning => -25,
+    let quant_delta: i16 = if is_unknown_quant {
+        -10
+    } else {
+        match quant_tier {
+            QuantQualityTier::DynamicImatrix => 10,
+            QuantQualityTier::BalancedRecommended => 5,
+            QuantQualityTier::Lossless => 3,
+            QuantQualityTier::DegradedWarning => -25,
+        }
     };
     let fit_score = (base_score + quant_delta).clamp(0, 100) as u8;
 
     let mut reason_code = None;
     if rating == ExperienceRating::NotRecommended {
         reason_code = Some(WARN_LOW_MEMORY.to_string());
+    } else if used_stretch {
+        reason_code = Some(HINT_STRETCH_RAM_OR_MMAP.to_string());
     } else if let Some(gpu) = pool.selected_gpu {
         let is_intel_igpu = gpu.vendor_id == 0x8086 && gpu.is_integrated;
         let default_wddm_cap = (hw.total_ram_bytes as f64 * 0.55) as u64;
@@ -240,6 +289,9 @@ fn rating_rank(r: ExperienceRating) -> u8 {
 
 fn quant_quality_rank(item: &RemoteModelResult, safe_gpu_75: u64) -> u8 {
     let label = item.quant_label.to_ascii_uppercase();
+    if label == "UNKNOWN" {
+        return 0;
+    }
     let (_, full_need) = estimate_l1_full_need(item.size_bytes);
     match item.fit.quant_tier {
         QuantQualityTier::Lossless => {
@@ -275,7 +327,6 @@ fn compare_candidates(a: &RemoteModelResult, b: &RemoteModelResult, safe_gpu_75:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quant::extract_quant_label;
     use crate::types::MirrorId;
 
     fn hw_intel_arc_32gb() -> HardwareSnapshot {
@@ -384,5 +435,48 @@ mod tests {
         assert!(balanced_only[1].is_best_for_hardware);
         assert!(!balanced_only[0].is_best_for_hardware);
         assert!(!balanced_only[2].is_best_for_hardware);
+    }
+
+    #[test]
+    fn unknown_quant_is_penalized_and_loses_to_known_q4_k_m() {
+        let hw = hw_intel_arc_32gb();
+        let unknown = make_remote("mystery-model-custom.gguf", 5_000_000_000, &hw);
+        let q4 = make_remote("mystery-model-Q4_K_M.gguf", 5_000_000_000, &hw);
+        assert_eq!(unknown.quant_label, "UNKNOWN");
+        assert!(unknown.fit.fit_score < q4.fit.fit_score);
+
+        let mut candidates = vec![unknown, q4];
+        pick_best_quant_for_repo(&hw, &mut candidates);
+        assert!(!candidates[0].is_best_for_hardware);
+        assert!(candidates[1].is_best_for_hardware);
+    }
+
+    #[test]
+    fn tight_ram_laptop_rates_stretch_dense_and_qwen4_moe_as_usable_slow() {
+        let mut hw = hw_intel_arc_32gb();
+        hw.free_ram_bytes = 15 * GIB;
+
+        let qwen3_8b = estimate_remote_fit(&hw, "Qwen3-8B-Q4_K_M.gguf", 5_000_000_000);
+        assert_eq!(qwen3_8b.rating, ExperienceRating::Fast);
+
+        let qwen3_14b = estimate_remote_fit(&hw, "Qwen3-14B-Q4_K_M.gguf", 14_000_000_000);
+        assert_eq!(qwen3_14b.rating, ExperienceRating::UsableSlow);
+        assert_eq!(
+            qwen3_14b.reason_code.as_deref(),
+            Some(HINT_STRETCH_RAM_OR_MMAP)
+        );
+
+        let qwen4_q4 = estimate_remote_fit(&hw, "Qwen4-35B-A3B-UD-Q4_K_M.gguf", 35_200_000_000);
+        assert_eq!(qwen4_q4.rating, ExperienceRating::UsableSlow);
+        assert_eq!(
+            qwen4_q4.reason_code.as_deref(),
+            Some(HINT_STRETCH_RAM_OR_MMAP)
+        );
+
+        let qwen4_q6 = estimate_remote_fit(&hw, "Qwen4-35B-A3B-Q6_K.gguf", 51_000_000_000);
+        assert_eq!(qwen4_q6.rating, ExperienceRating::NotRecommended);
+
+        let llama_70b = estimate_remote_fit(&hw, "Llama-3-70B-Q4_K_M.gguf", 42_000_000_000);
+        assert_eq!(llama_70b.rating, ExperienceRating::NotRecommended);
     }
 }

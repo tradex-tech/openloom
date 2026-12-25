@@ -10,7 +10,7 @@ use openloom_core::{
     RuntimeStatus,
 };
 use serde_json::json;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OwnedMutexGuard};
 
 use crate::engine::llamacpp::start_with_oom_fallback;
 use crate::engine::{ActiveProcessSlot, EngineRegistry};
@@ -30,6 +30,7 @@ pub struct RuntimeController {
     last_launched_model_id: Arc<Mutex<Option<String>>>,
     last_overrides: Arc<Mutex<Option<PlanOverrides>>>,
     start_mutex: Arc<Mutex<()>>,
+    heavy_studio_lock: Arc<Mutex<()>>,
     in_flight: Arc<AtomicUsize>,
     upstream_override: Arc<Mutex<Option<String>>>,
 }
@@ -46,6 +47,7 @@ impl RuntimeController {
             last_launched_model_id: Arc::new(Mutex::new(None)),
             last_overrides: Arc::new(Mutex::new(None)),
             start_mutex: Arc::new(Mutex::new(())),
+            heavy_studio_lock: Arc::new(Mutex::new(())),
             in_flight: Arc::new(AtomicUsize::new(0)),
             upstream_override: Arc::new(Mutex::new(None)),
         }
@@ -204,6 +206,32 @@ impl RuntimeController {
         }
     }
 
+    /// Acquires exclusive VRAM access for heavy Studio jobs (`sd.cpp`).
+    /// Lightweight ONNX / Rust quick-edit tools should NOT call this.
+    pub async fn acquire_heavy_studio_slot(
+        &self,
+        auto_unload_llm: bool,
+        sink: Arc<dyn EventSink>,
+    ) -> Result<StudioHeavySlotGuard, AppError> {
+        let guard = Arc::clone(&self.heavy_studio_lock).lock_owned().await;
+        if auto_unload_llm && self.is_running().await {
+            if self.in_flight_count() > 0 {
+                return Err(AppError::RuntimeBusy(
+                    "An LLM generation is currently in progress; wait for it to finish before starting a heavy Studio job.".to_string(),
+                ));
+            }
+            sink.emit_json(
+                "runtime://log",
+                json!({
+                    "level": "info",
+                    "line": "Unloading idle llama-server to free VRAM for Studio job."
+                }),
+            );
+            let _ = self.stop_model(sink).await?;
+        }
+        Ok(StudioHeavySlotGuard { _guard: guard })
+    }
+
     pub async fn start_model(
         &self,
         model: &ModelRecord,
@@ -216,6 +244,26 @@ impl RuntimeController {
             Some(m) => m.clone(),
             None => openloom_core::gguf::parse_gguf_file(Path::new(&model.path))?,
         };
+        if let Some(kind) = detect_non_standalone_model(&model.path, &meta.architecture) {
+            let err = AppError::EngineStartFailed(format!(
+                "This GGUF file is a non-standalone auxiliary {kind} module ({}) and cannot be launched by itself. Delete it from Local Library and download a complete base model (e.g. Qwen3-8B-Q4_K_M or granite-3.1-2b-instruct).",
+                meta.architecture
+            ));
+            tracing::warn!(
+                model = %model.display_name,
+                path = %model.path,
+                arch = %meta.architecture,
+                kind,
+                "Blocked launch of non-standalone auxiliary GGUF"
+            );
+            let mut st = self.status.lock().await;
+            st.state = RuntimeStateKind::Error;
+            st.last_error = Some(err.to_payload());
+            let snapshot = st.clone();
+            drop(st);
+            emit_status(&sink, &snapshot);
+            return Err(err);
+        }
         let plan = compute_launch_plan(hw, &meta, overrides);
         let profile = plan.profile.clone();
 
@@ -261,6 +309,12 @@ impl RuntimeController {
                 Ok(snapshot)
             }
             Err(err) => {
+                tracing::error!(
+                    model = %model.display_name,
+                    path = %model.path,
+                    error = %err,
+                    "Failed to start llama-server"
+                );
                 let mut st = self.status.lock().await;
                 st.state = RuntimeStateKind::Error;
                 st.last_error = Some(err.to_payload());
@@ -316,6 +370,41 @@ impl Drop for InFlightGuard {
     }
 }
 
+/// RAII guard serializing heavy Studio (`sd.cpp`) inference jobs.
+pub struct StudioHeavySlotGuard {
+    _guard: OwnedMutexGuard<()>,
+}
+
+/// Detects speculative-decoding drafters, MTP prediction heads, or adapter GGUFs
+/// that cannot be started as standalone chat models in `llama-server`.
+pub fn detect_non_standalone_model(path: &str, architecture: &str) -> Option<&'static str> {
+    let arch = architecture.to_ascii_lowercase();
+    let filename = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase();
+    if arch == "dflash" || filename.starts_with("dflash-") || filename.starts_with("dflash_") {
+        return Some("dflash");
+    }
+    if filename.starts_with("mtp-") || filename.starts_with("mtp_") || arch == "qwen4exp" {
+        return Some("mtp");
+    }
+    if filename.contains("mmproj") || filename.contains("imatrix") {
+        return Some("auxiliary");
+    }
+    if crate::hub::search::contains_auxiliary_token(path) {
+        if filename.contains("dflash") {
+            return Some("dflash");
+        }
+        if filename.contains("mtp") {
+            return Some("mtp");
+        }
+        return Some("auxiliary");
+    }
+    None
+}
+
 fn idle_status() -> RuntimeStatus {
     RuntimeStatus {
         state: RuntimeStateKind::Idle,
@@ -334,5 +423,89 @@ fn emit_status(sink: &Arc<dyn EventSink>, status: &RuntimeStatus) {
         sink.emit_json("runtime://status", val);
     } else {
         sink.emit_json("runtime://status", json!({ "state": "error" }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::events::NoopEventSink;
+
+    fn make_controller() -> RuntimeController {
+        RuntimeController::new(ActiveProcessSlot::default())
+    }
+
+    #[tokio::test]
+    async fn heavy_studio_slot_unloads_idle_llm_when_enabled() {
+        let ctrl = make_controller();
+        let sink: Arc<dyn EventSink> = Arc::new(NoopEventSink);
+        ctrl.set_mock_running("qwen3", "http://127.0.0.1:19999".to_string()).await;
+        assert!(ctrl.is_running().await);
+
+        let _slot = ctrl.acquire_heavy_studio_slot(true, sink).await.unwrap();
+        assert!(!ctrl.is_running().await);
+    }
+
+    #[tokio::test]
+    async fn heavy_studio_slot_keeps_llm_when_auto_unload_disabled() {
+        let ctrl = make_controller();
+        let sink: Arc<dyn EventSink> = Arc::new(NoopEventSink);
+        ctrl.set_mock_running("qwen3", "http://127.0.0.1:19999".to_string()).await;
+
+        let _slot = ctrl.acquire_heavy_studio_slot(false, sink).await.unwrap();
+        assert!(ctrl.is_running().await);
+    }
+
+    #[tokio::test]
+    async fn heavy_studio_slot_rejects_when_llm_stream_is_in_flight() {
+        let ctrl = make_controller();
+        let sink: Arc<dyn EventSink> = Arc::new(NoopEventSink);
+        ctrl.set_mock_running("qwen3", "http://127.0.0.1:19999".to_string()).await;
+        let _active = ctrl.acquire_in_flight().await;
+
+        let err = ctrl.acquire_heavy_studio_slot(true, sink).await.err().unwrap();
+        assert_eq!(err.code(), "ERR_RUNTIME_BUSY");
+        assert!(ctrl.is_running().await);
+    }
+
+    #[test]
+    fn detect_non_standalone_model_blocks_drafters_and_mtp_heads() {
+        assert_eq!(
+            detect_non_standalone_model("C:/m/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf", "dflash"),
+            Some("dflash")
+        );
+        assert_eq!(
+            detect_non_standalone_model("C:/m/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf", "qwen4exp"),
+            Some("mtp")
+        );
+        assert_eq!(
+            detect_non_standalone_model("C:/m/mmproj-F16.gguf", "clip"),
+            Some("auxiliary")
+        );
+        assert_eq!(
+            detect_non_standalone_model("C:/m/Qwen4-35B-A3B-Dflash2-Q8_0.gguf", "qwen3"),
+            Some("dflash")
+        );
+        assert_eq!(
+            detect_non_standalone_model("C:/m/Qwen4-35B-A3B-engram-IQ4_NL.gguf", "qwen3"),
+            Some("auxiliary")
+        );
+        assert_eq!(
+            detect_non_standalone_model("C:/m/Huihui-Qwen4-35B-A3B-patch-all-5.gguf", "qwen3"),
+            Some("auxiliary")
+        );
+        assert_eq!(
+            detect_non_standalone_model("C:/m/Qwen4-35B-A3B-Heretic-V2-DenseOnly.gguf", "qwen3"),
+            Some("auxiliary")
+        );
+        assert_eq!(detect_non_standalone_model("C:/m/Qwen3-8B-Q4_K_M.gguf", "qwen3"), None);
+        assert_eq!(
+            detect_non_standalone_model("C:/m/granite-3b-code-instruct-Q4_K_M.gguf", "granite"),
+            None
+        );
+        assert_eq!(
+            detect_non_standalone_model("C:/m/Hermes-3-Llama-3.1-8B-Q4_K_M.gguf", "llama"),
+            None
+        );
     }
 }

@@ -16,25 +16,37 @@ export function SettingsPage() {
     theme,
     language,
     defaultMirror,
+    downloadConcurrency,
     managedModelsDir,
+    studioRoot,
+    studioAutoUnloadLlm,
     minimizeToTray,
     hfTokenSet,
     setTheme,
     setLanguage,
     setDefaultMirror,
+    setDownloadConcurrency,
     setManagedModelsDir,
+    setStudioRoot,
+    setStudioAutoUnloadLlm,
     setMinimizeToTray,
     setHfToken,
   } = useAppStore();
 
   const [dirDraft, setDirDraft] = useState(managedModelsDir);
   const [savedDir, setSavedDir] = useState(false);
+  const [studioDirDraft, setStudioDirDraft] = useState(studioRoot);
+  const [savedStudioDir, setSavedStudioDir] = useState(false);
   const [tokenDraft, setTokenDraft] = useState("");
   const [savedToken, setSavedToken] = useState(false);
 
   useEffect(() => {
     setDirDraft(managedModelsDir);
   }, [managedModelsDir]);
+
+  useEffect(() => {
+    setStudioDirDraft(studioRoot);
+  }, [studioRoot]);
 
   const handleBrowseDir = async () => {
     try {
@@ -51,6 +63,23 @@ export function SettingsPage() {
     await setManagedModelsDir(dirDraft.trim());
     setSavedDir(true);
     window.setTimeout(() => setSavedDir(false), 1500);
+  };
+
+  const handleBrowseStudioDir = async () => {
+    try {
+      const selected = await openDialog({ directory: true, multiple: false });
+      if (typeof selected === "string" && selected.trim()) {
+        setStudioDirDraft(selected);
+      }
+    } catch {
+      // cancelled
+    }
+  };
+
+  const handleSaveStudioDir = async () => {
+    await setStudioRoot(studioDirDraft.trim());
+    setSavedStudioDir(true);
+    window.setTimeout(() => setSavedStudioDir(false), 1500);
   };
 
   const handleSaveToken = async () => {
@@ -98,20 +127,43 @@ export function SettingsPage() {
           </label>
         </div>
 
-        <label className="block space-y-1.5 text-xs">
-          <span className="font-medium text-[var(--text-secondary)]">
-            {t("settings.defaultMirror")}
-          </span>
-          <select
-            value={defaultMirror}
-            onChange={(e) => void setDefaultMirror(e.target.value as MirrorId)}
-            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm sm:max-w-xs"
-          >
-            <option value="huggingface">HuggingFace</option>
-            <option value="hf-mirror">hf-mirror</option>
-            <option value="modelscope">ModelScope</option>
-          </select>
-        </label>
+        <div className="space-y-1.5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs">
+              <span className="font-medium text-[var(--text-secondary)]">
+                {t("settings.defaultMirror")}
+              </span>
+              <select
+                value={defaultMirror}
+                onChange={(e) => void setDefaultMirror(e.target.value as MirrorId)}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              >
+                <option value="huggingface">HuggingFace</option>
+                <option value="hf-mirror">hf-mirror</option>
+                <option value="modelscope">ModelScope</option>
+              </select>
+            </label>
+
+            <label className="space-y-1.5 text-xs">
+              <span className="font-medium text-[var(--text-secondary)]">
+                {t("settings.downloadConcurrency")}
+              </span>
+              <select
+                value={downloadConcurrency}
+                onChange={(e) => void setDownloadConcurrency(Number(e.target.value))}
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              >
+                <option value={1}>{t("settings.downloadConcurrency1")}</option>
+                <option value={4}>{t("settings.downloadConcurrency4")}</option>
+                <option value={8}>{t("settings.downloadConcurrency8")}</option>
+                <option value={12}>{t("settings.downloadConcurrency12")}</option>
+              </select>
+            </label>
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            {t("settings.downloadConcurrencyDesc")}
+          </p>
+        </div>
 
         <div className="space-y-1.5 text-xs">
           <span className="font-medium text-[var(--text-secondary)]">
@@ -136,7 +188,48 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="border-t border-[var(--border-subtle)] pt-4">
+        <div className="space-y-1.5 text-xs">
+          <span className="font-medium text-[var(--text-secondary)]">
+            {t("settings.studioRoot")}
+          </span>
+          <p className="text-[var(--text-muted)]">{t("settings.studioRootDesc")}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={studioDirDraft}
+              onChange={(e) => setStudioDirDraft(e.target.value)}
+              placeholder={studioRoot}
+              className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs"
+            />
+            <Button size="sm" onClick={() => void handleBrowseStudioDir()}>
+              <FolderOpen className="h-3.5 w-3.5" />
+              {t("common.browse")}
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => void handleSaveStudioDir()}>
+              <Save className="h-3.5 w-3.5" />
+              {savedStudioDir ? t("common.saved") : t("common.save")}
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+          <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={studioAutoUnloadLlm}
+              onChange={(e) => void setStudioAutoUnloadLlm(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded accent-[var(--accent)]"
+            />
+            <div>
+              <div className="font-medium text-[var(--text-primary)]">
+                {t("settings.studioAutoUnload")}
+              </div>
+              <div className="mt-0.5 text-[var(--text-muted)]">
+                {t("settings.studioAutoUnloadDesc")}
+              </div>
+            </div>
+          </label>
+
           <label className="flex items-start gap-2.5 text-xs cursor-pointer">
             <input
               type="checkbox"
@@ -212,7 +305,7 @@ export function SettingsPage() {
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   {t("settings.aboutTitle")}
                 </h3>
-                <Badge className="font-mono">v0.1.1</Badge>
+                <Badge className="font-mono">v0.2.0</Badge>
                 <Badge>Apache-2.0</Badge>
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">

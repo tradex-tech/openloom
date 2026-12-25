@@ -22,6 +22,8 @@ pub enum EngineKind {
     IkLlamaCpp,
     #[serde(rename = "sd.cpp")]
     SdCpp,
+    #[serde(rename = "realesrgan")]
+    RealEsrgan,
     #[serde(rename = "mlx")]
     Mlx,
     #[serde(rename = "strata")]
@@ -36,6 +38,7 @@ impl EngineKind {
             EngineKind::LlamaCpp => "llama.cpp",
             EngineKind::IkLlamaCpp => "ik_llama.cpp",
             EngineKind::SdCpp => "sd.cpp",
+            EngineKind::RealEsrgan => "realesrgan",
             EngineKind::Mlx => "mlx",
             EngineKind::Strata => "strata",
             EngineKind::Edge0 => "edge0",
@@ -190,6 +193,32 @@ pub struct MemoryReading {
     pub gpu_vram_budget_bytes: Option<u64>,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub captured_at_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../src/core/types/generated/"))]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryProcessEntry {
+    pub name: String,
+    pub process_name: String,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub memory_bytes: u64,
+    pub process_count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../src/core/types/generated/"))]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryUsageReport {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub total_ram_bytes: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub free_ram_bytes: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub used_ram_bytes: u64,
+    pub top_processes: Vec<MemoryProcessEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

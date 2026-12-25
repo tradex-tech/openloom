@@ -69,9 +69,86 @@ pub fn build_repo_files_url(mirror: MirrorId, repo_id: &str) -> String {
     }
 }
 
+fn contains_token_any(text: &str, tokens: &[&str]) -> bool {
+    let lower = text.to_ascii_lowercase();
+    for &token in tokens {
+        for (idx, _) in lower.match_indices(token) {
+            let before_ok = idx == 0 || !lower.as_bytes()[idx - 1].is_ascii_alphanumeric();
+            let after = idx + token.len();
+            let after_ok =
+                after >= lower.len() || !lower.as_bytes()[after].is_ascii_alphanumeric();
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn contains_versioned_token_any(text: &str, tokens: &[&str]) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    for &token in tokens {
+        for (idx, _) in lower.match_indices(token) {
+            let before_ok = idx == 0 || !bytes[idx - 1].is_ascii_alphanumeric();
+            if !before_ok {
+                continue;
+            }
+            let mut end = idx + token.len();
+            if end < bytes.len() && bytes[end] == b'v' {
+                let mut v_end = end + 1;
+                let mut saw_digit = false;
+                while v_end < bytes.len() && bytes[v_end].is_ascii_digit() {
+                    saw_digit = true;
+                    v_end += 1;
+                }
+                if saw_digit {
+                    end = v_end;
+                }
+            } else {
+                while end < bytes.len() && bytes[end].is_ascii_digit() {
+                    end += 1;
+                }
+            }
+            let after_ok = end >= bytes.len() || !bytes[end].is_ascii_alphanumeric();
+            if after_ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Returns true if a GGUF path is a non-standalone auxiliary file (LoRA adapter,
+/// speculative-decoding drafter like `dflash` / `dflash2` / `draft` / `eagle` / `medusa`,
+/// `mtp` head, `engram` table, weight `patch`, or `DenseOnly` stub).
+pub fn contains_auxiliary_token(path: &str) -> bool {
+    contains_token_any(
+        path,
+        &[
+            "lora",
+            "loras",
+            "adapter",
+            "engram",
+            "patch",
+            "patches",
+            "denseonly",
+            "dense_only",
+            "dense-only",
+        ],
+    ) || contains_versioned_token_any(path, &["dflash", "mtp", "draft", "eagle", "medusa"])
+}
+
+fn is_auxiliary_drafter_repo(repo_id: &str) -> bool {
+    contains_versioned_token_any(repo_id, &["dflash", "mtp", "eagle", "medusa"])
+}
+
 fn is_selectable_gguf(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     if !lower.ends_with(".gguf") {
+        return false;
+    }
+    if contains_auxiliary_token(&lower) {
         return false;
     }
     let basename = lower.rsplit(['/', '\\']).next().unwrap_or(&lower);
@@ -82,6 +159,33 @@ fn is_selectable_gguf(path: &str) -> bool {
         || basename.contains("clip_model")
         || basename.starts_with("vocab-")
         || basename.starts_with("vocab_"))
+}
+
+/// Returns true if a repo ID or filename clearly belongs to an image/video diffusion
+/// model rather than a text LLM, keeping `LLM -> Discover` focused.
+pub fn is_likely_diffusion_model(repo_id: &str, filename: &str) -> bool {
+    let combined = format!("{repo_id}/{filename}").to_ascii_lowercase();
+    const DIFFUSION_MARKERS: &[&str] = &[
+        "flux1-",
+        "flux.1",
+        "flux-",
+        "qwen-image",
+        "qwen_image",
+        "z-image",
+        "z_image",
+        "sdxl",
+        "sd_xl",
+        "stable-diffusion",
+        "sd3.5",
+        "wan2.",
+        "wan-2",
+        "ltx-video",
+        "hunyuanvideo",
+        "kontext",
+        "chroma-",
+        "hidream",
+    ];
+    DIFFUSION_MARKERS.iter().any(|m| combined.contains(m))
 }
 
 #[derive(Debug, Deserialize)]
@@ -209,9 +313,12 @@ pub fn parse_repo_files_json(mirror: MirrorId, json_str: &str) -> Result<Vec<Raw
     }
 }
 
+const MIN_STANDALONE_LLM_GGUF_BYTES: u64 = 50 * 1024 * 1024; // 50 MiB
+
 /// Groups multi-shard GGUF files (`*-00001-of-0000N.gguf`) by prefix, summing byte sizes.
+/// Drops incomplete shard sets where fewer than `N` shards are present.
 pub fn group_sharded_files(files: Vec<RawRepoFile>) -> Vec<(String, u64, u32)> {
-    let mut grouped: BTreeMap<String, (Option<String>, u64, u32)> = BTreeMap::new();
+    let mut grouped: BTreeMap<String, (Option<String>, u64, u32, u32)> = BTreeMap::new();
     let mut singles = Vec::new();
 
     for f in files {
@@ -221,9 +328,10 @@ pub fn group_sharded_files(files: Vec<RawRepoFile>) -> Vec<(String, u64, u32)> {
         if let Some((prefix, idx, total)) = parse_shard_info(&f.filename) {
             let entry = grouped
                 .entry(prefix.to_string())
-                .or_insert_with(|| (None, 0, total));
+                .or_insert_with(|| (None, 0, total, 0));
             entry.1 = entry.1.saturating_add(f.size_bytes);
             entry.2 = entry.2.max(total);
+            entry.3 = entry.3.saturating_add(1);
             if idx == 1 || entry.0.is_none() {
                 entry.0 = Some(f.filename);
             }
@@ -232,9 +340,11 @@ pub fn group_sharded_files(files: Vec<RawRepoFile>) -> Vec<(String, u64, u32)> {
         }
     }
 
-    for (_, (first_name, total_bytes, shard_count)) in grouped {
-        if let Some(name) = first_name {
-            singles.push((name, total_bytes, shard_count));
+    for (_, (first_name, total_bytes, shard_count, found_count)) in grouped {
+        if found_count >= shard_count {
+            if let Some(name) = first_name {
+                singles.push((name, total_bytes, shard_count));
+            }
         }
     }
     singles
@@ -253,6 +363,10 @@ pub fn build_scored_repo_results(
     let grouped = group_sharded_files(raw_files);
     let mut items: Vec<RemoteModelResult> = grouped
         .into_iter()
+        .filter(|(filename, size_bytes, _)| {
+            *size_bytes >= MIN_STANDALONE_LLM_GGUF_BYTES
+                && !is_likely_diffusion_model(repo_id, filename)
+        })
         .map(|(filename, size_bytes, shard_count)| {
             let fit = estimate_remote_fit(hw, &filename, size_bytes);
             let quant_label = extract_quant_label(&filename, None);
@@ -345,7 +459,14 @@ pub async fn search_remote_models(
     let hide_degraded = opts.hide_degraded;
     let token_owned = token.map(str::to_string);
 
-    let per_repo: Vec<Vec<RemoteModelResult>> = stream::iter(repos.into_iter().take(limit))
+    let per_repo: Vec<Vec<RemoteModelResult>> = stream::iter(
+        repos
+            .into_iter()
+            .filter(|(repo_id, _)| {
+                !is_likely_diffusion_model(repo_id, "") && !is_auxiliary_drafter_repo(repo_id)
+            })
+            .take(limit),
+    )
         .map(|(repo_id, downloads)| {
             let client = client.clone();
             let token_owned = token_owned.clone();
@@ -524,6 +645,113 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ms_files.len(), 1);
+    }
+
+    #[test]
+    fn filters_diffusion_repos_from_llm_search() {
+        assert!(!is_likely_diffusion_model("Qwen/Qwen3-8B-GGUF", "Qwen3-8B-Q4_K_M.gguf"));
+        assert!(is_likely_diffusion_model("city96/FLUX.1-schnell-gguf", "flux1-schnell-Q4_K_S.gguf"));
+        assert!(is_likely_diffusion_model("QuantStack/Qwen-Image-Edit-GGUF", "Qwen_Image_Edit-Q4_K_M.gguf"));
+        assert!(is_likely_diffusion_model("jayn7/Z-Image-Turbo-GGUF", "z_image_turbo-Q4_K_M.gguf"));
+
+        let hw = sample_hw();
+        let kept = build_scored_repo_results(
+            &hw,
+            MirrorId::HuggingFace,
+            "city96/FLUX.1-schnell-gguf",
+            1000,
+            vec![RawRepoFile {
+                filename: "flux1-schnell-Q4_K_S.gguf".to_string(),
+                size_bytes: 6 * 1024 * 1024 * 1024,
+            }],
+            false,
+            false,
+        );
+        assert!(kept.is_empty());
+    }
+
+    #[test]
+    fn filters_standalone_lora_and_adapter_gguf_files() {
+        assert!(!is_selectable_gguf("foo-lora-Q8_0.gguf"));
+        assert!(!is_selectable_gguf("loras/style-Q4_K_M.gguf"));
+        assert!(!is_selectable_gguf("my_adapter_q4_k.gguf"));
+        assert!(is_selectable_gguf("floral-story-Q4_K.gguf"));
+        assert!(is_selectable_gguf("Qwen3-8B-Q4_K_M.gguf"));
+    }
+
+    #[test]
+    fn filters_speculative_drafter_and_mtp_head_gguf_files() {
+        assert!(!is_selectable_gguf("mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf"));
+        assert!(!is_selectable_gguf("dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf"));
+        assert!(!is_selectable_gguf("model-draft-Q4_K_M.gguf"));
+        assert!(!is_selectable_gguf("eagle-head-Q8_0.gguf"));
+        assert!(!is_selectable_gguf("medusa-Q8_0.gguf"));
+        assert!(is_auxiliary_drafter_repo("org/Muse-Glimmer-dflash-GGUF"));
+        assert!(is_auxiliary_drafter_repo("org/Qwen4-mtp-GGUF"));
+        assert!(!is_auxiliary_drafter_repo("Qwen/Qwen3-8B-GGUF"));
+        assert!(is_selectable_gguf("granite-3b-code-instruct-Q4_K_M.gguf"));
+        assert!(is_selectable_gguf("Hermes-3-Llama-3.1-8B-Q4_K_M.gguf"));
+    }
+
+    #[test]
+    fn filters_qwen4_versioned_drafters_engram_patches_stubs_and_incomplete_shards() {
+        assert!(!is_selectable_gguf("dflash2/Qwen4-35B-A3B-Dflash2-Q8_0.gguf"));
+        assert!(!is_selectable_gguf("engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf"));
+        assert!(!is_selectable_gguf(
+            "patch-unsloth/patch-unsloth-all/Huihui-Qwen4-35B-A3B-patch-all-5.gguf"
+        ));
+        assert!(!is_selectable_gguf("Qwen4-35B-A3B-Heretic-V2-DenseOnly.gguf"));
+        assert!(is_selectable_gguf("Qwen4-35B-A3B-Q4_K_M.gguf"));
+        assert!(is_selectable_gguf("Qwen3-8B-Q4_K_M.gguf"));
+        assert!(is_selectable_gguf("granite-3b-code-instruct-Q4_K_M.gguf"));
+
+        // Versioned drafter repos
+        assert!(is_auxiliary_drafter_repo("org/Qwen4-dflash2-GGUF"));
+        assert!(is_auxiliary_drafter_repo("org/Model-eagle3-GGUF"));
+        assert!(is_auxiliary_drafter_repo("org/Model-dflashv2-GGUF"));
+        assert!(!is_auxiliary_drafter_repo("dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF"));
+
+        // Tiny stub (< 50 MiB) dropped during repo scoring
+        let hw = sample_hw();
+        let tiny_filtered = build_scored_repo_results(
+            &hw,
+            MirrorId::HuggingFace,
+            "org/repo",
+            100,
+            vec![
+                RawRepoFile {
+                    filename: "Qwen4-35B-A3B-tiny-stub.gguf".to_string(),
+                    size_bytes: 1_365_504,
+                },
+                RawRepoFile {
+                    filename: "Qwen4-35B-A3B-Q4_K_M.gguf".to_string(),
+                    size_bytes: 36_000_000_000,
+                },
+            ],
+            false,
+            false,
+        );
+        assert_eq!(tiny_filtered.len(), 1);
+        assert_eq!(tiny_filtered[0].filename, "Qwen4-35B-A3B-Q4_K_M.gguf");
+
+        // Incomplete shard set dropped; complete 2-of-2 set preserved
+        let shards = group_sharded_files(vec![
+            RawRepoFile {
+                filename: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf".to_string(),
+                size_bytes: 16_613_949_728,
+            },
+            RawRepoFile {
+                filename: "unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf".to_string(),
+                size_bytes: 23_664_328_800,
+            },
+            RawRepoFile {
+                filename: "unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf".to_string(),
+                size_bytes: 11_520_258_240,
+            },
+        ]);
+        assert_eq!(shards.len(), 1);
+        assert_eq!(shards[0].2, 2);
+        assert!(shards[0].0.contains("UD-Q4_K_M"));
     }
 
     #[tokio::test]

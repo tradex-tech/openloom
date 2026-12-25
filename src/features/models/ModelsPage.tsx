@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { tauriClient } from "@/core/ipc/tauriClient";
-import type { DownloadStatus, DownloadTask, RemoteModelResult } from "@/core/types/ipc";
+import type {
+  DownloadStatus,
+  DownloadTask,
+  RemoteModelResult,
+  StudioDownloadTask,
+} from "@/core/types/ipc";
 import { DownloadQueue } from "./DownloadQueue";
 import { HardwareBudgetBanner } from "./HardwareBudgetBanner";
 import { LocalScanPanel } from "./LocalScanPanel";
 import { PreFlightPreviewModal } from "./PreFlightPreviewModal";
 import { RemoteSearch } from "./RemoteSearch";
+import { StudioModelCatalog } from "./StudioModelCatalog";
 
 interface DownloadProgressEvent {
   taskId: string;
@@ -18,18 +24,29 @@ interface DownloadProgressEvent {
 
 interface ModelsPageProps {
   onLaunchModel: (modelId: string) => void;
+  initialDomain?: "llm" | "image";
 }
 
-export function ModelsPage({ onLaunchModel }: ModelsPageProps) {
+export function ModelsPage({ onLaunchModel, initialDomain = "llm" }: ModelsPageProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<"local" | "discover" | "downloads">("local");
+  const [domain, setDomain] = useState<"llm" | "image">(initialDomain);
   const [previewItem, setPreviewItem] = useState<RemoteModelResult | null>(null);
   const [downloads, setDownloads] = useState<DownloadTask[]>([]);
+  const [studioDownloads, setStudioDownloads] = useState<StudioDownloadTask[]>([]);
+
+  useEffect(() => {
+    setDomain(initialDomain);
+  }, [initialDomain]);
 
   const syncDownloads = useCallback(async () => {
     try {
-      const list = await tauriClient.listDownloads();
-      setDownloads(list);
+      const [llmList, studioList] = await Promise.all([
+        tauriClient.listDownloads(),
+        tauriClient.studioListDownloads(),
+      ]);
+      setDownloads(llmList);
+      setStudioDownloads(studioList);
     } catch {
       // ignore outside Tauri
     }
@@ -38,7 +55,9 @@ export function ModelsPage({ onLaunchModel }: ModelsPageProps) {
   useEffect(() => {
     void syncDownloads();
 
-    let unlisten: (() => void) | undefined;
+    let unlistenLlm: (() => void) | undefined;
+    let unlistenStudio: (() => void) | undefined;
+
     void tauriClient
       .listen<DownloadProgressEvent>("hub://download-progress", (evt) => {
         setDownloads((prev) =>
@@ -54,16 +73,29 @@ export function ModelsPage({ onLaunchModel }: ModelsPageProps) {
               : d,
           ),
         );
-        // Re-sync on terminal/error transitions so task.error and final metadata are up to date.
         if (evt.status === "error" || evt.status === "completed") {
           void syncDownloads();
         }
       })
       .then((fn) => {
-        unlisten = fn;
+        unlistenLlm = fn;
       });
+
+    void tauriClient
+      .onStudioDownloadProgress((evt) => {
+        setStudioDownloads((prev) => {
+          const exists = prev.some((p) => p.jobId === evt.jobId);
+          if (!exists) return [evt, ...prev];
+          return prev.map((p) => (p.jobId === evt.jobId ? evt : p));
+        });
+      })
+      .then((fn) => {
+        unlistenStudio = fn;
+      });
+
     return () => {
-      unlisten?.();
+      unlistenLlm?.();
+      unlistenStudio?.();
     };
   }, [syncDownloads]);
 
@@ -77,10 +109,14 @@ export function ModelsPage({ onLaunchModel }: ModelsPageProps) {
     }
   };
 
+  const totalDownloadCount = downloads.length + studioDownloads.length;
+
   return (
     <div className="mx-auto max-w-[1360px] space-y-4">
+      {/* Persistent Hardware Budget Banner — always visible across all tabs and domains */}
       <HardwareBudgetBanner />
 
+      {/* Scheme A: Single-row action tabs + right-side model domain switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1">
           {(["local", "discover", "downloads"] as const).map((k) => {
@@ -90,8 +126,7 @@ export function ModelsPage({ onLaunchModel }: ModelsPageProps) {
                 : k === "discover"
                   ? "models.tabDiscover"
                   : "models.tabDownloads";
-            const count =
-              k === "downloads" && downloads.length > 0 ? ` (${downloads.length})` : "";
+            const count = k === "downloads" && totalDownloadCount > 0 ? ` (${totalDownloadCount})` : "";
             return (
               <button
                 key={k}
@@ -109,29 +144,68 @@ export function ModelsPage({ onLaunchModel }: ModelsPageProps) {
             );
           })}
         </div>
+
+        {tab !== "downloads" && (
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1">
+            <button
+              type="button"
+              onClick={() => setDomain("llm")}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                domain === "llm"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {t("studio.models.domainLlmShort")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDomain("image")}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                domain === "image"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {t("studio.models.domainImageShort")}
+            </button>
+          </div>
+        )}
       </div>
 
-      {tab === "local" && <LocalScanPanel onSelectModelToLaunch={onLaunchModel} />}
-      {tab === "discover" && (
-        <RemoteSearch
-          onPreview={setPreviewItem}
-          onDownload={(item) => void handleStartDownload(item)}
-        />
-      )}
-      {tab === "downloads" && (
+      {tab === "downloads" ? (
         <DownloadQueue
           tasks={downloads}
+          studioTasks={studioDownloads}
           onPause={(id) => void tauriClient.pauseDownload(id)}
           onResume={(id) => void tauriClient.resumeDownload(id)}
           onCancel={(id) => void tauriClient.cancelDownload(id)}
+          onCancelStudio={(jobId) => void tauriClient.studioCancelJob(jobId)}
         />
+      ) : domain === "image" ? (
+        <StudioModelCatalog
+          mode={tab}
+          onDownloadStarted={() => {
+            void syncDownloads();
+            setTab("downloads");
+          }}
+        />
+      ) : (
+        <>
+          {tab === "local" && <LocalScanPanel onSelectModelToLaunch={onLaunchModel} />}
+          {tab === "discover" && (
+            <RemoteSearch
+              onPreview={setPreviewItem}
+              onDownload={(item) => void handleStartDownload(item)}
+            />
+          )}
+          <PreFlightPreviewModal
+            item={previewItem}
+            onClose={() => setPreviewItem(null)}
+            onConfirmDownload={(item) => void handleStartDownload(item)}
+          />
+        </>
       )}
-
-      <PreFlightPreviewModal
-        item={previewItem}
-        onClose={() => setPreviewItem(null)}
-        onConfirmDownload={(item) => void handleStartDownload(item)}
-      />
     </div>
   );
 }

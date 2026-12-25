@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["Tradex CO., LTD. <service@tradex-tech.com>"]
@@ -38,3 +38,6 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 axum = "0.8"
 tokio-stream = "0.1"
 bytes = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+base64 = "0.22"
+ort = { version = "2.0.0-rc.10", default-features = false, features = ["load-dynamic"] }

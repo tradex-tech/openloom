@@ -19,7 +19,9 @@ export type { HardwareSnapshot } from "./generated/HardwareSnapshot";
 export type { InspectAndPlanResult } from "./generated/InspectAndPlanResult";
 export type { KvCacheType } from "./generated/KvCacheType";
 export type { LaunchPlan } from "./generated/LaunchPlan";
+export type { MemoryProcessEntry } from "./generated/MemoryProcessEntry";
 export type { MemoryReading } from "./generated/MemoryReading";
+export type { MemoryUsageReport } from "./generated/MemoryUsageReport";
 export type { MessageRecord } from "./generated/MessageRecord";
 export type { MessageRole } from "./generated/MessageRole";
 export type { MirrorId } from "./generated/MirrorId";
@@ -36,10 +38,62 @@ export type { RuntimeStateKind } from "./generated/RuntimeStateKind";
 export type { RuntimeStatus } from "./generated/RuntimeStatus";
 export type { ScanSummary } from "./generated/ScanSummary";
 export type { ScannedModel } from "./generated/ScannedModel";
+export type { OutpaintSpec } from "./generated/OutpaintSpec";
+export type { QuickEditOps } from "./generated/QuickEditOps";
+export type { StudioAsset } from "./generated/StudioAsset";
+export type { StudioCatalogComponent } from "./generated/StudioCatalogComponent";
+export type { StudioCatalogItem } from "./generated/StudioCatalogItem";
+export type { StudioCollection } from "./generated/StudioCollection";
+export type { StudioDownloadTask } from "./generated/StudioDownloadTask";
+export type { StudioEditRequest } from "./generated/StudioEditRequest";
+export type { StudioEngineKind } from "./generated/StudioEngineKind";
+export type { StudioEngineStatus } from "./generated/StudioEngineStatus";
+export type { StudioGenerateRequest } from "./generated/StudioGenerateRequest";
+export type { StudioHardwareFit } from "./generated/StudioHardwareFit";
+export type { StudioMediaType } from "./generated/StudioMediaType";
+export type { StudioModelProfile } from "./generated/StudioModelProfile";
+export type { StudioModelRecord } from "./generated/StudioModelRecord";
+export type { StudioModelRole } from "./generated/StudioModelRole";
+export type { StudioModelSource } from "./generated/StudioModelSource";
+export type { StudioOperation } from "./generated/StudioOperation";
+export type { StudioPromptMode } from "./generated/StudioPromptMode";
+export type { StudioQualityPreset } from "./generated/StudioQualityPreset";
+export type { StudioRemoteModelResult } from "./generated/StudioRemoteModelResult";
 
+import type { AppErrorPayload as GeneratedAppErrorPayload } from "./generated/AppErrorPayload";
 import type { PlanOverrides as GeneratedPlanOverrides } from "./generated/PlanOverrides";
 import type { SamplingOverrides as GeneratedSamplingOverrides } from "./generated/SamplingOverrides";
+import type { StudioAsset as GeneratedStudioAsset } from "./generated/StudioAsset";
 
 // Ergonomic partial input types for IPC calls (Rust `Option<T>` accepts omitted fields or `null`).
 export type PlanOverrides = Partial<GeneratedPlanOverrides>;
 export type SamplingOverrides = Partial<GeneratedSamplingOverrides>;
+
+export type UpscalePreset = "photo" | "anime" | "fast";
+
+export interface StudioJobProgressEvent {
+  jobId: string;
+  batchId?: string;
+  phase: string;
+  currentStep: number;
+  totalSteps: number;
+  percent: number;
+  etaSeconds?: number;
+  itemIndex?: number;
+  itemTotal?: number;
+}
+
+export interface StudioJobDoneEvent {
+  jobId: string;
+  assets: GeneratedStudioAsset[];
+}
+
+export interface StudioJobErrorEvent {
+  jobId: string;
+  error: GeneratedAppErrorPayload;
+}
+
+export interface StudioAssetsUpdatedEvent {
+  collectionId?: string | null;
+  rootAssetId?: string | null;
+}

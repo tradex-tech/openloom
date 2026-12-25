@@ -146,6 +146,7 @@ pub async fn start_download(
 ) -> Result<DownloadTask, AppError> {
     let dest_dir = state.store.get_managed_models_dir()?;
     let hf_token = state.store.get_hf_token();
+    let concurrency = state.store.get_download_concurrency();
     let sink = Arc::new(TauriEventSink::new(app));
     state
         .downloader
@@ -156,6 +157,7 @@ pub async fn start_download(
             dest_dir,
             hf_token,
             Some(state.store.clone()),
+            concurrency,
             sink,
         )
         .await
@@ -173,10 +175,17 @@ pub async fn resume_download(
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
     let hf_token = state.store.get_hf_token();
+    let concurrency = state.store.get_download_concurrency();
     let sink = Arc::new(TauriEventSink::new(app));
     state
         .downloader
-        .resume_download_with_options(&task_id, hf_token, Some(state.store.clone()), sink)
+        .resume_download_with_options(
+            &task_id,
+            hf_token,
+            Some(state.store.clone()),
+            concurrency,
+            sink,
+        )
         .await
 }
 

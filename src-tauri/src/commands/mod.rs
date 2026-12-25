@@ -5,3 +5,4 @@ pub mod hardware;
 pub mod hub;
 pub mod runtime;
 pub mod settings;
+pub mod studio;

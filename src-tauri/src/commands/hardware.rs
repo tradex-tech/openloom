@@ -6,7 +6,7 @@ use openloom_core::gguf::parse_gguf_file;
 use openloom_core::planner::compute_launch_plan;
 use openloom_core::{
     AppError, HardwareBudgetSummary, HardwareSnapshot, InspectAndPlanResult, MemoryReading,
-    PlanOverrides,
+    MemoryUsageReport, PlanOverrides,
 };
 use openloom_runtime::create_hardware_probe;
 
@@ -24,6 +24,13 @@ pub async fn get_hardware_budget() -> Result<HardwareBudgetSummary, AppError> {
 #[tauri::command]
 pub async fn refresh_memory() -> Result<MemoryReading, AppError> {
     create_hardware_probe().refresh_memory().await
+}
+
+#[tauri::command]
+pub async fn get_top_memory_processes(
+    limit: Option<usize>,
+) -> Result<MemoryUsageReport, AppError> {
+    openloom_runtime::get_top_memory_processes(limit.unwrap_or(8)).await
 }
 
 #[tauri::command]

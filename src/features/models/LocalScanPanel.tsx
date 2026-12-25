@@ -6,7 +6,8 @@ import { Badge } from "@/core/components/Badge";
 import { Button } from "@/core/components/Button";
 import { Card } from "@/core/components/Card";
 import { Modal } from "@/core/components/Modal";
-import { formatGiB, quantBadgeClass } from "@/core/components/format";
+import { ArchBadge, HelpIconTooltip, QuantBadge } from "@/core/components/QuantBadge";
+import { formatGiB } from "@/core/components/format";
 import { isAppErrorPayload, tauriClient } from "@/core/ipc/tauriClient";
 import type { ModelDirectory, ModelRecord, ScanSummary } from "@/core/types/ipc";
 
@@ -196,31 +197,45 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
         )}
       </Card>
 
-      <Card className="p-4">
+      <Card className="overflow-hidden p-0!">
         {models.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-[var(--text-muted)]">
+          <div className="flex flex-col items-center gap-2 px-5 py-12 text-center text-sm text-[var(--text-muted)]">
             <HardDrive className="h-8 w-8 opacity-40" />
             <p>{t("models.noLocalModels")}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
-            <table className="w-full border-collapse text-xs">
-              <thead className="bg-[var(--bg-muted)]/70 text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] table-fixed border-collapse text-xs">
+              <colgroup>
+                <col />
+                <col className="w-[104px]" />
+                <col className="w-[100px]" />
+                <col className="w-[136px]" />
+                <col className="w-[104px]" />
+                <col className="w-[196px]" />
+              </colgroup>
+              <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)]/55 text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                 <tr>
-                  <th className="px-3.5 py-2 text-left font-medium">{t("models.colModel")}</th>
-                  <th className="whitespace-nowrap px-3 py-2 text-left font-medium">
+                  <th className="px-5 py-2.5 text-left font-medium">{t("models.colModel")}</th>
+                  <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
                     {t("models.colSource")}
                   </th>
-                  <th className="whitespace-nowrap px-3 py-2 text-right font-medium">
+                  <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
                     {t("models.colSize")}
                   </th>
-                  <th className="whitespace-nowrap px-3 py-2 text-left font-medium">
-                    {t("models.colQuant")}
+                  <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
+                    <span className="inline-flex items-center gap-1">
+                      {t("models.colQuant")}
+                      <HelpIconTooltip
+                        title={t("models.quantHelp.headerTitle")}
+                        body={t("models.quantHelp.headerBody")}
+                      />
+                    </span>
                   </th>
-                  <th className="whitespace-nowrap px-3 py-2 text-left font-medium">
+                  <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
                     {t("models.colArch")}
                   </th>
-                  <th className="whitespace-nowrap px-3.5 py-2 text-right font-medium">
+                  <th className="whitespace-nowrap px-5 py-2.5 text-right font-medium">
                     {t("models.colActions")}
                   </th>
                 </tr>
@@ -228,23 +243,23 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {models.map((m) => (
                   <tr key={m.id} className="transition hover:bg-[var(--bg-muted)]/45">
-                    <td className="w-full min-w-[200px] max-w-0 px-3.5 py-2.5">
-                      <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    <td className="px-5 py-3.5 text-left">
+                      <div className="truncate text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
                         {m.displayName}
                       </div>
                       <div
                         title={m.path}
-                        className="truncate font-mono text-[10px] text-[var(--text-muted)]"
+                        className="mt-1.5 truncate font-mono text-[11px] leading-normal text-[var(--text-muted)]"
                       >
                         {m.path}
                       </div>
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="whitespace-nowrap px-3.5 py-3.5 text-left">
                       <Badge>{t(`models.source.${m.sourceType}`)}</Badge>
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                    <td className="whitespace-nowrap px-3.5 py-3.5 text-left font-mono tabular-nums text-[var(--text-secondary)]">
                       {formatGiB(m.fileSizeBytes)}
                       {m.shardCount > 1 && (
                         <span className="ml-1 text-[10px] text-[var(--text-muted)]">
@@ -253,21 +268,19 @@ export function LocalScanPanel({ onSelectModelToLaunch }: LocalScanPanelProps) {
                       )}
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="whitespace-nowrap px-3.5 py-3.5 text-left">
                       {m.quantLabel ? (
-                        <Badge className={quantBadgeClass(m.quantQualityTier)}>
-                          {m.quantLabel}
-                        </Badge>
+                        <QuantBadge label={m.quantLabel} tier={m.quantQualityTier} />
                       ) : (
                         <span className="text-[var(--text-muted)]">—</span>
                       )}
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2.5">
-                      <Badge>{m.isMoe ? t("models.moeTag") : t("models.denseTag")}</Badge>
+                    <td className="whitespace-nowrap px-3.5 py-3.5 text-left">
+                      <ArchBadge isMoe={m.isMoe} />
                     </td>
 
-                    <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
+                    <td className="whitespace-nowrap px-5 py-3.5 text-right">
                       <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                         {m.sourceType === "downloaded" && (
                           <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(m)}>

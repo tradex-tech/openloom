@@ -28,6 +28,7 @@ interface RuntimeStoreState {
   loadingPlan: boolean;
   starting: boolean;
   error: string | null;
+  errorDetail: string | null;
   fallbackNotice: FallbackNotice | null;
   setSelectedModelId: (modelId: string) => void;
   setOverrides: (next: PlanOverrides) => void;
@@ -44,6 +45,19 @@ function errCodeOrMsg(err: unknown): string {
   return err instanceof Error ? err.message : "ERR_INTERNAL";
 }
 
+function errDetail(err: unknown): string | null {
+  if (!isAppErrorPayload(err) || !err.message) return null;
+  const lines = err.message
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return null;
+  const keywords = ["auxiliary", "dflash", "mtp", "failed", "error", "cannot", "unknown", "exited"];
+  const picked =
+    lines.find((l) => keywords.some((k) => l.toLowerCase().includes(k))) ?? lines[lines.length - 1];
+  return picked.length > 240 ? `${picked.slice(0, 237)}...` : picked;
+}
+
 export const useRuntimeStore = create<RuntimeStoreState>((set, get) => ({
   status: INITIAL_STATUS,
   selectedModelId: "",
@@ -52,10 +66,11 @@ export const useRuntimeStore = create<RuntimeStoreState>((set, get) => ({
   loadingPlan: false,
   starting: false,
   error: null,
+  errorDetail: null,
   fallbackNotice: null,
 
   setSelectedModelId: (modelId) => {
-    set({ selectedModelId: modelId, overrides: {} });
+    set({ selectedModelId: modelId, overrides: {}, error: null, errorDetail: null });
     if (modelId) {
       void get().recomputePlan(modelId, {});
     } else {
@@ -88,12 +103,12 @@ export const useRuntimeStore = create<RuntimeStoreState>((set, get) => ({
     const mid = modelId ?? get().selectedModelId;
     const ov = overrides ?? get().overrides;
     if (!mid) return;
-    set({ loadingPlan: true, error: null });
+    set({ loadingPlan: true, error: null, errorDetail: null });
     try {
       const plan = await tauriClient.computeLaunchPlan(mid, ov);
       set({ previewPlan: plan });
     } catch (err) {
-      set({ error: errCodeOrMsg(err) });
+      set({ error: errCodeOrMsg(err), errorDetail: errDetail(err) });
     } finally {
       set({ loadingPlan: false });
     }
@@ -102,13 +117,13 @@ export const useRuntimeStore = create<RuntimeStoreState>((set, get) => ({
   startModel: async (modelId) => {
     const mid = modelId ?? get().selectedModelId;
     if (!mid) return false;
-    set({ starting: true, error: null, selectedModelId: mid });
+    set({ starting: true, error: null, errorDetail: null, selectedModelId: mid });
     try {
       const status = await tauriClient.startModel(mid, get().overrides);
-      set({ status, previewPlan: status.plan ?? get().previewPlan });
+      set({ status, previewPlan: status.plan ?? get().previewPlan, errorDetail: null });
       return true;
     } catch (err) {
-      set({ error: errCodeOrMsg(err) });
+      set({ error: errCodeOrMsg(err), errorDetail: errDetail(err) });
       return false;
     } finally {
       set({ starting: false });
@@ -116,12 +131,12 @@ export const useRuntimeStore = create<RuntimeStoreState>((set, get) => ({
   },
 
   stopModel: async () => {
-    set({ error: null });
+    set({ error: null, errorDetail: null });
     try {
       const status = await tauriClient.stopModel();
       set({ status });
     } catch (err) {
-      set({ error: errCodeOrMsg(err) });
+      set({ error: errCodeOrMsg(err), errorDetail: errDetail(err) });
     }
   },
 

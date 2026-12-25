@@ -31,6 +31,7 @@ jobs:
 
       - name: Typecheck, test, and build frontend
         run: |
+          pnpm check:emoji
           pnpm typecheck
           pnpm test
           pnpm build

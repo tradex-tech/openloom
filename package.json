@@ -1,7 +1,7 @@
 {
   "name": "openloom",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
   "author": "Tradex CO., LTD. <service@tradex-tech.com>",
@@ -15,6 +15,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check:emoji": "node scripts/check-no-emoji.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

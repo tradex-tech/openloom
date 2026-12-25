@@ -1,3 +1,4 @@
+pub mod chunked;
 pub mod downloader;
 pub mod preflight;
 pub mod scanner;

@@ -20,7 +20,10 @@ interface AppState {
   theme: ThemeMode;
   language: LanguageSetting;
   defaultMirror: MirrorId;
+  downloadConcurrency: number;
   managedModelsDir: string;
+  studioRoot: string;
+  studioAutoUnloadLlm: boolean;
   minimizeToTray: boolean;
   hfTokenSet: boolean;
   initialized: boolean;
@@ -28,7 +31,10 @@ interface AppState {
   setTheme: (theme: ThemeMode) => Promise<void>;
   setLanguage: (lang: LanguageSetting) => Promise<void>;
   setDefaultMirror: (mirror: MirrorId) => Promise<void>;
+  setDownloadConcurrency: (n: number) => Promise<void>;
   setManagedModelsDir: (dir: string) => Promise<void>;
+  setStudioRoot: (dir: string) => Promise<void>;
+  setStudioAutoUnloadLlm: (enabled: boolean) => Promise<void>;
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
   setHfToken: (token: string) => Promise<void>;
 }
@@ -43,7 +49,10 @@ export const useAppStore = create<AppState>((set) => ({
   theme: readInitialTheme(),
   language: "system",
   defaultMirror: "huggingface",
+  downloadConcurrency: 8,
   managedModelsDir: "",
+  studioRoot: "",
+  studioAutoUnloadLlm: true,
   minimizeToTray: false,
   hfTokenSet: false,
   initialized: false,
@@ -75,8 +84,16 @@ export const useAppStore = create<AppState>((set) => ({
           ? rawMirror
           : "huggingface";
 
+      const rawConc = settings.download_concurrency;
+      const downloadConcurrency =
+        typeof rawConc === "number" && Number.isFinite(rawConc)
+          ? Math.min(12, Math.max(1, Math.round(rawConc)))
+          : 8;
+
       const managedModelsDir =
         typeof settings.managed_models_dir === "string" ? settings.managed_models_dir : "";
+      const studioRoot = typeof settings.studio_root === "string" ? settings.studio_root : "";
+      const studioAutoUnloadLlm = settings.studio_auto_unload_llm !== false;
       const minimizeToTray = settings.minimize_to_tray === true;
       const hfTokenSet =
         typeof settings.hf_token === "string" && settings.hf_token.trim().length > 0;
@@ -85,7 +102,10 @@ export const useAppStore = create<AppState>((set) => ({
         theme,
         language,
         defaultMirror,
+        downloadConcurrency,
         managedModelsDir,
+        studioRoot,
+        studioAutoUnloadLlm,
         minimizeToTray,
         hfTokenSet,
         initialized: true,
@@ -124,10 +144,38 @@ export const useAppStore = create<AppState>((set) => ({
     }
   },
 
+  setDownloadConcurrency: async (n) => {
+    const clamped = Math.min(12, Math.max(1, Math.round(n)));
+    set({ downloadConcurrency: clamped });
+    try {
+      await tauriClient.setSetting("download_concurrency", clamped);
+    } catch {
+      // ignore
+    }
+  },
+
   setManagedModelsDir: async (managedModelsDir) => {
     set({ managedModelsDir });
     try {
       await tauriClient.setSetting("managed_models_dir", managedModelsDir);
+    } catch {
+      // ignore
+    }
+  },
+
+  setStudioRoot: async (studioRoot) => {
+    set({ studioRoot });
+    try {
+      await tauriClient.setSetting("studio_root", studioRoot);
+    } catch {
+      // ignore
+    }
+  },
+
+  setStudioAutoUnloadLlm: async (studioAutoUnloadLlm) => {
+    set({ studioAutoUnloadLlm });
+    try {
+      await tauriClient.setSetting("studio_auto_unload_llm", studioAutoUnloadLlm);
     } catch {
       // ignore
     }

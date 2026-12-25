@@ -4,7 +4,9 @@ import { ChevronDown, ChevronUp, Download, Eye, Search, Star } from "lucide-reac
 import { Badge } from "@/core/components/Badge";
 import { Button } from "@/core/components/Button";
 import { Card } from "@/core/components/Card";
-import { formatGiB, quantBadgeClass, ratingBadgeClass } from "@/core/components/format";
+import { InfoTooltip } from "@/core/components/InfoTooltip";
+import { ArchBadge, HelpIconTooltip, QuantBadge } from "@/core/components/QuantBadge";
+import { formatGiB, ratingBadgeClass } from "@/core/components/format";
 import { isAppErrorPayload, tauriClient } from "@/core/ipc/tauriClient";
 import type { MirrorId, RemoteModelResult } from "@/core/types/ipc";
 import { useAppStore } from "@/features/settings/useAppStore";
@@ -92,7 +94,7 @@ export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
         featured && item.isBestForHardware ? "bg-[var(--accent-soft)]/50" : ""
       }`}
     >
-      <td className="w-full min-w-[200px] max-w-0 px-3.5 py-2.5">
+      <td className="px-5 py-3 text-left">
         <div className="flex min-w-0 items-center gap-1.5">
           {item.isBestForHardware ? (
             <span title={t("models.bestMatch")} className="shrink-0">
@@ -110,33 +112,60 @@ export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
         </div>
       </td>
 
-      <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+      <td className="whitespace-nowrap px-3.5 py-3 text-left font-mono text-xs tabular-nums text-[var(--text-secondary)]">
         {formatGiB(item.sizeBytes)}
         {item.shardCount > 1 && (
           <span className="ml-1 text-[10px] text-[var(--text-muted)]">×{item.shardCount}</span>
         )}
       </td>
 
-      <td className="whitespace-nowrap px-3 py-2.5">
-        <Badge className={quantBadgeClass(item.quantQualityTier)}>{item.quantLabel}</Badge>
+      <td className="whitespace-nowrap px-3.5 py-3 text-left">
+        <QuantBadge label={item.quantLabel} tier={item.quantQualityTier} />
       </td>
 
-      <td className="whitespace-nowrap px-3 py-2.5">
-        <Badge className={ratingBadgeClass(item.fit.rating)}>
-          {t(`planner.ratings.${item.fit.rating}`)}
-        </Badge>
+      <td className="whitespace-nowrap px-3.5 py-3 text-left">
+        {(() => {
+          const isStretch =
+            item.fit.rating === "usable_slow" &&
+            item.fit.reasonCode === "HINT_STRETCH_RAM_OR_MMAP";
+          const titleKey =
+            item.fit.rating === "fast"
+              ? "models.ratingHelp.fastTitle"
+              : item.fit.rating === "smooth"
+                ? "models.ratingHelp.smoothTitle"
+                : item.fit.rating === "usable_slow"
+                  ? "models.ratingHelp.usableSlowTitle"
+                  : "models.ratingHelp.notRecommendedTitle";
+          const bodyKey =
+            item.fit.rating === "fast"
+              ? "models.ratingHelp.fastBody"
+              : item.fit.rating === "smooth"
+                ? "models.ratingHelp.smoothBody"
+                : item.fit.rating === "usable_slow"
+                  ? isStretch
+                    ? "models.ratingHelp.usableSlowStretchBody"
+                    : "models.ratingHelp.usableSlowBody"
+                  : "models.ratingHelp.notRecommendedBody";
+          return (
+            <InfoTooltip title={t(titleKey)} body={t(bodyKey)}>
+              <Badge className={`${ratingBadgeClass(item.fit.rating)} cursor-help`}>
+                {t(`planner.ratings.${item.fit.rating}`)}
+              </Badge>
+            </InfoTooltip>
+          );
+        })()}
       </td>
 
-      <td className="whitespace-nowrap px-3 py-2.5 text-right">
-        <div className="inline-flex items-center justify-end gap-1.5">
+      <td className="whitespace-nowrap px-3.5 py-3 text-left">
+        <div className="inline-flex items-center gap-1.5">
           <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
             {item.fit.fitScore}
           </span>
-          {item.fit.isLikelyMoe && <Badge>{t("models.moeTag")}</Badge>}
+          {item.fit.isLikelyMoe && <ArchBadge isMoe />}
         </div>
       </td>
 
-      <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
+      <td className="whitespace-nowrap px-5 py-3 text-right">
         <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
           <Button
             size="sm"
@@ -243,9 +272,27 @@ export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
       <div className="space-y-3">
         {!hasSearched || groups.length === 0 ? (
           <Card>
-            <p className="py-8 text-center text-sm text-[var(--text-muted)]">
-              {searching ? t("models.searching") : t("models.noRemoteResults")}
-            </p>
+            <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+              <p className="text-sm text-[var(--text-muted)]">
+                {searching
+                  ? t("models.searching")
+                  : hasSearched && onlyFitting
+                    ? t("models.noFittingOnlyHint")
+                    : t("models.noRemoteResults")}
+              </p>
+              {hasSearched && !searching && onlyFitting && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setOnlyFitting(false);
+                    if (lastQuery) void runSearch({ query: lastQuery, onlyFitting: false });
+                  }}
+                >
+                  {t("models.showAllIncludeSlow")}
+                </Button>
+              )}
+            </div>
           </Card>
         ) : (
           groups.map((group) => {
@@ -253,9 +300,9 @@ export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
             const extraVariants = group.variants.slice(1);
             const visibleRows = expanded ? group.variants : [group.bestItem];
             return (
-              <Card key={group.repoId} className="space-y-3 p-4">
+              <Card key={group.repoId} className="overflow-hidden p-0!">
                 {/* Repo header */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-3.5">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     {group.author && (
                       <Badge className="font-mono text-[11px]">{group.author}</Badge>
@@ -288,26 +335,46 @@ export function RemoteSearch({ onPreview, onDownload }: RemoteSearchProps) {
                 </div>
 
                 {/* Horizontally aligned single-row variant table */}
-                <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
-                  <table className="w-full border-collapse text-xs">
-                    <thead className="bg-[var(--bg-muted)]/70 text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] table-fixed border-collapse text-xs">
+                    <colgroup>
+                      <col />
+                      <col className="w-[100px]" />
+                      <col className="w-[136px]" />
+                      <col className="w-[124px]" />
+                      <col className="w-[116px]" />
+                      <col className="w-[196px]" />
+                    </colgroup>
+                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)]/55 text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                       <tr>
-                        <th className="px-3.5 py-2 text-left font-medium">
+                        <th className="px-5 py-2.5 text-left font-medium">
                           {t("models.colVersion")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-2 text-right font-medium">
+                        <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
                           {t("models.colSize")}
                         </th>
-                        <th className="whitespace-nowrap px-3 py-2 text-left font-medium">
-                          {t("models.colQuant")}
+                        <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            {t("models.colQuant")}
+                            <HelpIconTooltip
+                              title={t("models.quantHelp.headerTitle")}
+                              body={t("models.quantHelp.headerBody")}
+                            />
+                          </span>
                         </th>
-                        <th className="whitespace-nowrap px-3 py-2 text-left font-medium">
-                          {t("models.colRating")}
+                        <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            {t("models.colRating")}
+                            <HelpIconTooltip
+                              title={t("models.ratingHelp.headerTitle")}
+                              body={t("models.ratingHelp.headerBody")}
+                            />
+                          </span>
                         </th>
-                        <th className="whitespace-nowrap px-3 py-2 text-right font-medium">
+                        <th className="whitespace-nowrap px-3.5 py-2.5 text-left font-medium">
                           {t("models.colFit")}
                         </th>
-                        <th className="whitespace-nowrap px-3.5 py-2 text-right font-medium">
+                        <th className="whitespace-nowrap px-5 py-2.5 text-right font-medium">
                           {t("models.colActions")}
                         </th>
                       </tr>

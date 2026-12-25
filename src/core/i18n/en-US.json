@@ -20,8 +20,8 @@
     "hardware": "Hardware & Engines",
     "gateway": "API Gateway",
     "settings": "Settings",
-    "benchmark": "Benchmark (v0.2)",
-    "studio": "Studio (v0.2)"
+    "benchmark": "Benchmark (v0.4)",
+    "studio": "Studio"
   },
   "shell": {
     "toggleSidebar": "Toggle sidebar",
@@ -175,6 +175,18 @@
     "budgetMoe": "Smooth MoE Hybrid up to",
     "budgetUnified": "Unified Memory",
     "budgetDiscrete": "Discrete VRAM + RAM",
+    "budgetRefresh": "Refresh hardware budget",
+    "budgetRamConstrained": "Limited by current free RAM",
+    "budgetRamConstrainedTitle": "Why are both ceilings equal?",
+    "budgetRamConstrainedBody": "Current available system RAM is lower than your iGPU shared memory ceiling, leaving no extra RAM headroom for MoE hybrid offloading.",
+    "budgetRamConstrainedHint": "Close unused memory-heavy apps and click Refresh to unlock higher headroom.",
+    "memoryInspectorBtn": "RAM Usage",
+    "memoryInspectorTitle": "Top Memory-Using Apps",
+    "memoryInspectorSummary": "Available {{free}} / Total {{total}} ({{used}} used)",
+    "memoryInspectorProcs": "{{count}} proc(s)",
+    "memoryInspectorEmpty": "No significant user applications detected.",
+    "memoryInspectorSafeNote": "To protect unsaved work, OpenLoom never force-closes other apps. Close unused apps normally (or press Ctrl+Shift+Esc for Task Manager), then click Refresh to update your budget.",
+    "memoryInspectorRefresh": "Refresh",
     "addDirPlaceholder": "Local folder path containing .gguf files",
     "addDir": "Mount Folder",
     "scanAll": "Scan Local + Ollama / LM Studio",
@@ -230,6 +242,21 @@
     "preflightExact": "Exact header parsed ({{bytes}} fetched)",
     "preflightFallback": "Estimated from file size (Range unavailable: {{reason}})",
     "noRemoteResults": "Choose a scenario chip or enter a keyword to search.",
+    "showAllIncludeSlow": "Show Usable (Slow) & All Versions",
+    "noFittingOnlyHint": "No Fast or Smooth versions matched under this hardware filter. Larger models may still run under Usable (Slow).",
+    "ratingHelp": {
+      "headerTitle": "What do ratings mean?",
+      "headerBody": "Fast (full GPU) > Smooth (MoE hybrid) > Usable (Slow, runnable but slower or needs freeing RAM) > Not Recommended (far exceeds hardware).",
+      "fastTitle": "Fast (Full GPU / iGPU)",
+      "fastBody": "Entire model fits inside GPU/iGPU fast memory for snappy daily responsiveness.",
+      "smoothTitle": "Smooth (Hybrid Offload)",
+      "smoothBody": "Active layers run on GPU while remaining MoE experts stay in RAM for smooth generation.",
+      "usableSlowTitle": "Usable (Slow)",
+      "usableSlowBody": "Runs on this machine, but offloads heavily to system RAM so generation will be noticeably slower.",
+      "usableSlowStretchBody": "Exceeds currently free RAM, but still runnable on this hardware by closing background apps or streaming via OS mmap/SSD paging (slower; best for occasional use).",
+      "notRecommendedTitle": "Not Recommended",
+      "notRecommendedBody": "Model size far exceeds this system's memory ceiling and may fail to load or crawl."
+    },
     "scenarios": {
       "chat": "Daily Chat",
       "code": "Coding",
@@ -247,6 +274,66 @@
       "completed": "Completed",
       "cancelled": "Cancelled",
       "error": "Error"
+    },
+    "quantHelp": {
+      "headerTitle": "What is quantization?",
+      "headerBody": "Higher numbers are closer to the original model but use more memory: Q4 balanced -> Q6 high quality -> Q8 near-lossless; Q2 is overly compressed.",
+      "q4Balanced": {
+        "title": "4-bit Balanced (Recommended)",
+        "body": "Best balance of size and quality, saving over half the memory with minimal quality loss.",
+        "hint": "Best default choice for most users"
+      },
+      "q4Light": {
+        "title": "4-bit Light",
+        "body": "Slightly smaller and faster than Q4_K_M with a tiny trade-off in fine detail.",
+        "hint": "Good when memory is tight"
+      },
+      "dynamic": {
+        "title": "Dynamic Compression (Top Pick)",
+        "body": "Keeps critical weights at higher precision while shrinking less important parts for smarter output at the same size.",
+        "hint": "Often outperforms standard quants of equal size"
+      },
+      "q5q6High": {
+        "title": "5 to 6-bit High Quality",
+        "body": "Very close to original accuracy while taking roughly 20-40% more memory than Q4.",
+        "hint": "Great if you have extra headroom"
+      },
+      "q8Lossless": {
+        "title": "8-bit Near-Lossless",
+        "body": "Virtually identical to uncompressed weights, at roughly twice the size of Q4.",
+        "hint": "Best for high-RAM machines or strict accuracy"
+      },
+      "fp16Raw": {
+        "title": "Half-Precision (Uncompressed)",
+        "body": "Original factory precision with largest disk/memory size; common for SDXL checkpoints, rarely needed for chat LLMs.",
+        "hint": "Make sure it fits your memory budget"
+      },
+      "fp8Modern": {
+        "title": "Modern Float Compression",
+        "body": "Compact floating-point format widely used by FLUX and newer architectures for strong quality per GB.",
+        "hint": "Works best with hardware-accelerated backends"
+      },
+      "q3Compact": {
+        "title": "3-bit Compact",
+        "body": "Heavily compressed to fit smaller memory; reasoning and detail noticeably decline.",
+        "hint": "Only consider when Q4 does not fit"
+      },
+      "degraded": {
+        "title": "Over-Compressed (Not Recommended)",
+        "body": "Extreme compression causes frequent hallucinations and missed instructions.",
+        "hint": "Avoid for daily use"
+      },
+      "unknown": {
+        "title": "Unspecified Format",
+        "body": "The filename does not include a standard quantization label. Use Preview before downloading to inspect the header.",
+        "hint": "Prefer clearly labeled versions"
+      }
+    },
+    "archHelp": {
+      "moeTitle": "MoE (Mixture of Experts)",
+      "moeBody": "Splits the model into specialized sub-networks and only activates a small subset per token. Fast and great on laptops.",
+      "denseTitle": "Dense (Standard)",
+      "denseBody": "Activates every parameter for every token. Uses more bandwidth/VRAM, with solid baseline consistency."
     }
   },
   "chat": {
@@ -345,7 +432,17 @@
     "language": "Language",
     "theme": "Appearance",
     "defaultMirror": "Default Download Mirror",
+    "downloadConcurrency": "Parallel Download Connections (Free Boost)",
+    "downloadConcurrencyDesc": "Multi-connection HTTP Range chunking directly against official CDNs for free full-speed downloads, with resume and 429 auto-backoff.",
+    "downloadConcurrency1": "1 (Single stream)",
+    "downloadConcurrency4": "4 connections",
+    "downloadConcurrency8": "8 connections (Recommended)",
+    "downloadConcurrency12": "12 connections (Max)",
     "managedModelsDir": "Default Models Download Directory",
+    "studioRoot": "Studio Library Directory",
+    "studioRootDesc": "All generated and edited assets along with real project subfolders are stored here.",
+    "studioAutoUnload": "Auto-unload idle LLM before heavy Studio jobs",
+    "studioAutoUnloadDesc": "Unloads the idle chat model before text-to-image, instruction editing, or outpainting to prevent OOM on shared or limited VRAM.",
     "minimizeToTray": "Minimize to System Tray on Close",
     "minimizeToTrayDesc": "Keep OpenLoom running quietly in the background as a local API base for Claude Code, OpenCode, and Cursor.",
     "hfToken": "Optional HuggingFace Token (Local Only)",
@@ -383,6 +480,234 @@
     "ERR_UNAUTHORIZED": "Unauthorized API request.",
     "ERR_PORT_IN_USE": "The configured gateway port is already in use.",
     "ERR_INVALID_ARGUMENT": "Please provide a valid input.",
+    "ERR_RUNTIME_BUSY": "An active chat stream is running. Wait for it to finish before starting a heavy Studio job.",
     "ERR_INTERNAL": "An unexpected error occurred."
+  },
+  "studio": {
+    "newCanvas": "New Canvas",
+    "lineageTitle": "Version History",
+    "lineageEmpty": "No versions yet",
+    "collectionsTitle": "Collections",
+    "allAssets": "All Assets",
+    "inbox": "Inbox",
+    "favorites": "Favorites",
+    "createCollection": "New Collection",
+    "renameCollection": "Rename Collection",
+    "collectionName": "Collection Name",
+    "collectionNamePlaceholder": "e.g. Launch Posters, Slides",
+    "collectionFolderHint": "Creates a real local subfolder synced 1:1 with your disk.",
+    "deleteCollectionTitle": "Delete Collection",
+    "deleteCollectionDesc": "Delete \"{{name}}\"? All assets inside will be moved safely back to Inbox.",
+    "openFolder": "Open Folder",
+    "archive": "Collection",
+    "export": "Save As",
+    "exported": "Image exported.",
+    "remixLoaded": "Recipe loaded into prompt bar.",
+    "emptyTitle": "Start Creating & Editing Locally",
+    "emptyDesc": "Drop an image or press Ctrl+V to paste a screenshot for instant cutout, LaMa erase, 2x/4x upscale, and quick edits. 100% free, no watermarks.",
+    "importImage": "Import Image",
+    "dropToImport": "Drop image to open on canvas",
+    "promptPlaceholder": "Describe an image to generate (enabled with sd.cpp in Sprint D3)...",
+    "promptPlaceholderEdit": "Describe how to edit this image...",
+    "promptPlaceholderMask": "Leave empty for one-click LaMa erase, or enter a local edit instruction...",
+    "promptPlaceholderOutpaint": "Optional prompt for expanded borders (leave empty for seamless auto-continuation)...",
+    "attachRef": "Reference",
+    "aspectRatio": "Aspect Ratio",
+    "advancedParams": "Parameters",
+    "enhancePrompt": "LLM Enhance",
+    "generate": "Run",
+    "quality": {
+      "fast": "Fast Draft",
+      "balanced": "Balanced",
+      "high": "High Quality"
+    },
+    "tools": {
+      "inpaint": "Annotate",
+      "outpaint": "Outpaint",
+      "bgRemove": "Remove BG",
+      "upscale": "Upscale",
+      "quickEdit": "Quick Edit",
+      "batch": "Batch"
+    },
+    "ops": {
+      "import": "Imported",
+      "t2i": "Text-to-Image",
+      "i2i": "Image-to-Image",
+      "edit": "Instruction Edit",
+      "inpaint": "Masked Edit",
+      "erase": "LaMa Erase",
+      "outpaint": "Outpaint",
+      "bg_remove": "Remove BG",
+      "upscale": "Upscale",
+      "quick_edit": "Quick Edit",
+      "video": "Video"
+    },
+    "mask": {
+      "brush": "Brush",
+      "box": "Box",
+      "eraser": "Eraser",
+      "size": "Size",
+      "undo": "Undo",
+      "redo": "Redo",
+      "clear": "Clear",
+      "quickErase": "Erase Now"
+    },
+    "compare": {
+      "toggle": "Compare",
+      "split": "Split",
+      "sideBySide": "Side by Side",
+      "holdSpace": "Hold Space",
+      "spaceHint": "Hold Space for original",
+      "customBg": "Custom preview color"
+    },
+    "upscale": {
+      "scale": "Scale",
+      "preset": "Preset",
+      "photo": "Photo",
+      "anime": "Anime",
+      "fast": "Fast",
+      "apply": "Upscale"
+    },
+    "outpaint": {
+      "alignLeft": "Align left (expand right)",
+      "alignCenter": "Center original",
+      "alignRight": "Align right (expand left)",
+      "apply": "Apply Expand"
+    },
+    "quickEdit": {
+      "title": "Rust Quick Edit",
+      "cropRatio": "Aspect Crop",
+      "bgFill": "Background Fill",
+      "quality": "Quality",
+      "apply": "Apply"
+    },
+    "params": {
+      "title": "Advanced Parameters",
+      "reset": "Reset Defaults",
+      "width": "Width",
+      "height": "Height",
+      "lockAspect": "Lock aspect ratio",
+      "steps": "Steps",
+      "cfg": "CFG Scale",
+      "sampler": "Sampler",
+      "seed": "Seed",
+      "random": "Random",
+      "lockSeed": "Lock seed",
+      "denoise": "Denoise",
+      "feather": "Mask Feather",
+      "negativePrompt": "Negative Prompt",
+      "negativePlaceholder": "Elements to avoid..."
+    },
+    "batch": {
+      "title": "Batch Queue",
+      "desc": "Pick multiple images to remove backgrounds or upscale sequentially into an output folder.",
+      "selectedFiles": "{{count}} image(s) selected",
+      "noFiles": "No images selected",
+      "pickFiles": "Pick Images",
+      "noOutputDir": "No output folder selected",
+      "pickOutputDir": "Choose Folder",
+      "start": "Start Batch",
+      "completed": "Batch completed."
+    },
+    "library": {
+      "searchPlaceholder": "Search prompts or tags...",
+      "allMedia": "All",
+      "imagesOnly": "Images",
+      "videosOnly": "Videos",
+      "clearTag": "Clear tag",
+      "empty": "No assets in this collection yet."
+    },
+    "detail": {
+      "editInCanvas": "Edit in Canvas",
+      "remix": "Remix Recipe",
+      "resolution": "Resolution",
+      "size": "File Size",
+      "elapsed": "Elapsed",
+      "format": "Format",
+      "recipe": "Prompt & Recipe",
+      "tags": "Tags",
+      "addTagPlaceholder": "Add tag & press Enter..."
+    },
+    "job": {
+      "cancel": "Cancel",
+      "cancelled": "Job cancelled.",
+      "phase": {
+        "preparing": "Preparing",
+        "downloading_runtime": "Downloading ONNX Runtime",
+        "downloading_directml": "Downloading DirectML",
+        "downloading_runtime_cpu": "Downloading CPU fallback",
+        "downloading_model": "Downloading model",
+        "downloading_upscaler": "Downloading Real-ESRGAN",
+        "downloading_sdcpp": "Downloading stable-diffusion.cpp",
+        "generating": "Generating image",
+        "extracting": "Extracting engine",
+        "running": "Running locally",
+        "batch_processing": "Batch processing",
+        "done": "Done"
+      }
+    },
+    "models": {
+      "domainLlm": "Language Models (LLM)",
+      "domainImage": "Image & Edit Models",
+      "engineNotInstalled": "Not installed",
+      "engineDesc": "Pure C++ Vulkan / CUDA inference engine (zero Python) shared by text-to-image, Qwen-Image-Edit, and outpainting.",
+      "installEngine": "Install",
+      "updateEngine": "Update",
+      "importZip": "Import .zip",
+      "scanLocal": "Scan Local Folder",
+      "installedTitle": "Installed Image & Edit Models",
+      "installedEmpty": "No image models indexed yet. Download from the curated catalog below or scan an existing ComfyUI / WebUI folder.",
+      "catalogTitle": "Curated Ready-to-Use Bundles (Auto-Paired)",
+      "domainLlmShort": "LLM",
+      "domainImageShort": "Image & Edit",
+      "autoPairSelfContained": "Single File",
+      "autoPairReady": "Companions Ready",
+      "autoPairMissing": "Auto-pairs (+{{size}})",
+      "autoPairManual": "Manual Setup",
+      "autoPairHelp": {
+        "selfContainedTitle": "Single File Ready",
+        "selfContainedBody": "Contains everything needed to generate right away with no extra companion files.",
+        "readyTitle": "Shared Companions Ready",
+        "readyBody": "Required shared files for this family are already downloaded on disk and will be reused automatically.",
+        "missingTitle": "Auto-Downloads Shared Companions",
+        "missingBody": "Missing shared components for this family will be downloaded once and reused across future models.",
+        "manualTitle": "May Need Extra Files",
+        "manualBody": "This custom architecture cannot be auto-paired. Consider picking a Curated Bundle for guaranteed setup."
+      },
+      "searchHint": "Supports natural keywords (e.g. FLUX, Qwen-Image-Edit, SDXL)",
+      "searchPlaceholder": "Search image or edit models (e.g. FLUX, Qwen-Image-Edit, SDXL)...",
+      "searchResultsTitle": "Online Search Results",
+      "noSearchResults": "No matching image or edit models found. Try another keyword or disable the fit filter.",
+      "badgeLlm": "LLM",
+      "badgeImage": "Image",
+      "companionProgress": "File {{done}}/{{total}}",
+      "downloadingCompanion": "Downloading shared companion",
+      "scenarios": {
+        "edit": "Instruction Edit",
+        "poster": "Chinese Posters",
+        "fast": "Fast Quality T2I",
+        "light": "Light iGPU",
+        "sdxl": "Classic SDXL"
+      },
+      "files": "file(s)",
+      "installedBadge": "Installed",
+      "downloadMore": "Download more models"
+    },
+    "catalog": {
+      "flux1Schnell": "Fast 4-step high-quality text-to-image with strong composition.",
+      "qwenImage": "Excels at Chinese/English typography and poster layouts.",
+      "qwenImageEdit": "Primary instruction-based image editing model with VL vision encoder.",
+      "zImageTurbo": "Compact 8-step generator ideal for 32GB integrated GPUs.",
+      "sdxlTurbo": "Single-file 4-step draft generator for fastest setup.",
+      "sdxlBase": "Classic SDXL 1.0 base checkpoint with negative prompt support."
+    },
+    "notice": {
+      "genComingInD3": "Text-to-image, LLM prompt enhancement, and Qwen-Image-Edit arrive with sd.cpp in Sprint D3/D4.",
+      "editComingInD4": "Full-image instruction editing and masked local editing connect in Sprint D4.",
+      "outpaintComingInD4": "AI Outpainting connects in Sprint D4.",
+      "enterPromptFirst": "Enter a prompt description first.",
+      "promptEnhanced": "Prompt enhanced using local LLM.",
+      "noImageModelInstalled": "No image generation model installed yet. Open Models -> Image & Edit Models to download or scan one."
+    }
   }
 }

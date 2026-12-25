@@ -68,6 +68,9 @@ pub enum AppError {
     #[error("Invalid argument: {0}")]
     InvalidArgument(String),
 
+    #[error("Runtime busy: {0}")]
+    RuntimeBusy(String),
+
     #[error("Internal error: {0}")]
     Internal(String),
 }
@@ -93,6 +96,7 @@ impl AppError {
             AppError::Unauthorized(_) => "ERR_UNAUTHORIZED",
             AppError::PortInUse(_) => "ERR_PORT_IN_USE",
             AppError::InvalidArgument(_) => "ERR_INVALID_ARGUMENT",
+            AppError::RuntimeBusy(_) => "ERR_RUNTIME_BUSY",
             AppError::Internal(_) => "ERR_INTERNAL",
         }
     }
@@ -115,6 +119,7 @@ impl AppError {
             | AppError::ModelNotLoaded(d)
             | AppError::Unauthorized(d)
             | AppError::InvalidArgument(d)
+            | AppError::RuntimeBusy(d)
             | AppError::Internal(d) => Some(d.clone()),
             AppError::GgufUnsupportedVersion(v) => Some(format!("version={v}")),
             AppError::PortInUse(p) => Some(format!("port={p}")),

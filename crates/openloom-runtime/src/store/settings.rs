@@ -103,4 +103,13 @@ impl Store {
             .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
             .filter(|s| !s.is_empty())
     }
+
+    pub fn get_download_concurrency(&self) -> usize {
+        self.get_setting("download_concurrency")
+            .ok()
+            .flatten()
+            .and_then(|v| v.as_u64())
+            .map(|n| (n as usize).clamp(1, 12))
+            .unwrap_or(crate::hub::chunked::DEFAULT_DOWNLOAD_CONCURRENCY)
+    }
 }
